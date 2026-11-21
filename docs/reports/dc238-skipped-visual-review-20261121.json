@@ -1,0 +1,861 @@
+{
+  "schema": "dc238_skipped_visual_context_review_v1",
+  "reviewer": "input_parity",
+  "method": "Full original photographs EXIF-transposed for display, then manually selected original-pixel detail crops; no detector/reader inference run. Categories are single-review visual judgments, not replacement GT.",
+  "limitation": "Not a blind review: source labels and annotation instructions were known. Broad repository search exposed a historical evaluation report prediction section before visual inspection; those predictions were not used for transcription or categorization. Ambiguous cases remain unresolved.",
+  "original_label_sha256": "2c68c9ee5d93b43e0df0bff92e5b436f330ea62e146d9db40ea432da7e55b942",
+  "cases": [
+    {
+      "index": 0,
+      "id": "datacluster/20210805_17_19_46_000_DHdl0XMIsEdUhwMzzTPtq8r5H4M2_F_3096_4128 (1)",
+      "image_path": "D:\\Project\\sugarScan\\assets_dev\\upstream\\datacluster-glucometer-ocr\\glucometer_images\\20210805_17_19_46_000_DHdl0XMIsEdUhwMzzTPtq8r5H4M2_F_3096_4128 (1).jpg",
+      "image_sha256": "9fd3f68d2a78a50fb9b42caabc081c62198976e7ad4c743dc10289360de3412c",
+      "category": "clock_format_setting",
+      "visible_text": "12H",
+      "visible_unit": null,
+      "readability": "readable",
+      "full_frame_context_and_reason": "On Call Plus; final glyph is H with no top/bottom horizontal stroke. Not a three-digit glucose result.",
+      "visual_flags": [
+        "reflection",
+        "tilt"
+      ],
+      "evidence": [
+        "full_sheet_0.png",
+        "manual_detail_00.png",
+        "manual_detail_00.json"
+      ],
+      "gt_change_approved": false,
+      "evaluation_or_training_target": "unchanged; review sidecar only",
+      "manual_box_normalized": [
+        0.25,
+        0.48,
+        0.57,
+        0.68
+      ]
+    },
+    {
+      "index": 1,
+      "id": "datacluster/20210805_17_34_11_000_DHdl0XMIsEdUhwMzzTPtq8r5H4M2_F_3096_4128 (1)",
+      "image_path": "D:\\Project\\sugarScan\\assets_dev\\upstream\\datacluster-glucometer-ocr\\glucometer_images\\20210805_17_34_11_000_DHdl0XMIsEdUhwMzzTPtq8r5H4M2_F_3096_4128 (1).jpg",
+      "image_sha256": "52801120805a0f64e48af31dd58ad0cdddcad385fd7579c1e1bb10114318a066",
+      "category": "code_display",
+      "visible_text": "944",
+      "visible_unit": null,
+      "readability": "readable",
+      "full_frame_context_and_reason": "On Call Plus with visible CODE at lower right; numeric glyphs readable, code context excludes glucose reading.",
+      "visual_flags": [
+        "reflection"
+      ],
+      "evidence": [
+        "full_sheet_0.png",
+        "manual_detail_01.png",
+        "manual_detail_01.json"
+      ],
+      "gt_change_approved": false,
+      "evaluation_or_training_target": "unchanged; review sidecar only",
+      "manual_box_normalized": [
+        0.23,
+        0.31,
+        0.7,
+        0.66
+      ]
+    },
+    {
+      "index": 2,
+      "id": "datacluster/20210806_14_39_21_000_zFML3pShSPYJ5zVUd9nMmwkObIo1_F_2448_3264",
+      "image_path": "D:\\Project\\sugarScan\\assets_dev\\upstream\\datacluster-glucometer-ocr\\glucometer_images\\20210806_14_39_21_000_zFML3pShSPYJ5zVUd9nMmwkObIo1_F_2448_3264.jpg",
+      "image_sha256": "ed3326505148b8b4db025adfa36270b0b0907fa9bbdef71010c88058e0bcc54c",
+      "category": "clock_format_setting",
+      "visible_text": "24H",
+      "visible_unit": null,
+      "readability": "readable",
+      "full_frame_context_and_reason": "On Call Plus; clear H suffix, battery icon, no glucose unit.",
+      "visual_flags": [
+        "reflection"
+      ],
+      "evidence": [
+        "full_sheet_0.png",
+        "manual_detail_02.png",
+        "manual_detail_02.json"
+      ],
+      "gt_change_approved": false,
+      "evaluation_or_training_target": "unchanged; review sidecar only",
+      "manual_box_normalized": [
+        0.37,
+        0.46,
+        0.66,
+        0.68
+      ]
+    },
+    {
+      "index": 3,
+      "id": "datacluster/20210808_15_55_30_103_000_DPC9Ef6bczXYD8g7gbxcn2S9y7Y2_F_3264_2448 (1)",
+      "image_path": "D:\\Project\\sugarScan\\assets_dev\\upstream\\datacluster-glucometer-ocr\\glucometer_images\\20210808_15_55_30_103_000_DPC9Ef6bczXYD8g7gbxcn2S9y7Y2_F_3264_2448 (1).jpg",
+      "image_sha256": "894e8bbc6675dc8d357ceeb4bbe56ab498db5a318e1af608d448f80f11764a17",
+      "category": "clock_format_setting",
+      "visible_text": "24H",
+      "visible_unit": null,
+      "readability": "readable",
+      "full_frame_context_and_reason": "On Call Plus; H suffix on otherwise clear display.",
+      "visual_flags": [
+        "minor_tilt"
+      ],
+      "evidence": [
+        "full_sheet_0.png",
+        "manual_detail_03.png",
+        "manual_detail_03.json"
+      ],
+      "gt_change_approved": false,
+      "evaluation_or_training_target": "unchanged; review sidecar only",
+      "manual_box_normalized": [
+        0.29,
+        0.28,
+        0.68,
+        0.56
+      ]
+    },
+    {
+      "index": 4,
+      "id": "datacluster/20210808_17_06_56_428_000_HflEFS3FzhWhHCMxWNuBL9kJ1433_F_1932_2576 (1)",
+      "image_path": "D:\\Project\\sugarScan\\assets_dev\\upstream\\datacluster-glucometer-ocr\\glucometer_images\\20210808_17_06_56_428_000_HflEFS3FzhWhHCMxWNuBL9kJ1433_F_1932_2576 (1).jpg",
+      "image_sha256": "621174c295518813977a191aa28d1f7dc8e4b144d1016d4a72d76000dccc52cc",
+      "category": "code_display",
+      "visible_text": "007",
+      "visible_unit": null,
+      "readability": "readable",
+      "full_frame_context_and_reason": "On Call Plus; CODE visible at lower right of full frame; large 007 is a code.",
+      "visual_flags": [
+        "reflection"
+      ],
+      "evidence": [
+        "full_sheet_0.png",
+        "manual_detail_04.png",
+        "manual_detail_04.json"
+      ],
+      "gt_change_approved": false,
+      "evaluation_or_training_target": "unchanged; review sidecar only",
+      "manual_box_normalized": [
+        0.16,
+        0.27,
+        0.75,
+        0.61
+      ]
+    },
+    {
+      "index": 5,
+      "id": "datacluster/20210811_00_11_01_261_000_FHJvOrcQpIQT1LdwIUWJxmX1Lie2_F_3000_4000 (1)",
+      "image_path": "D:\\Project\\sugarScan\\assets_dev\\upstream\\datacluster-glucometer-ocr\\glucometer_images\\20210811_00_11_01_261_000_FHJvOrcQpIQT1LdwIUWJxmX1Lie2_F_3000_4000 (1).jpg",
+      "image_sha256": "d740496fdc2359b9f3d7298459b5613a1de65ff50d0c4860d1058b166bf0eee7",
+      "category": "clock_format_setting",
+      "visible_text": "12H",
+      "visible_unit": null,
+      "readability": "readable",
+      "full_frame_context_and_reason": "On Call Plus in full-frame cloth context; final glyph H.",
+      "visual_flags": [
+        "minor_tilt"
+      ],
+      "evidence": [
+        "full_sheet_0.png",
+        "manual_detail_05.png",
+        "manual_detail_05.json"
+      ],
+      "gt_change_approved": false,
+      "evaluation_or_training_target": "unchanged; review sidecar only",
+      "manual_box_normalized": [
+        0.33,
+        0.43,
+        0.6,
+        0.6
+      ]
+    },
+    {
+      "index": 6,
+      "id": "datacluster/20210811_09_17_43_524_000_rsGisR1i8VXny1ohxxD9oh1Xxhn1_F_3000_4000",
+      "image_path": "D:\\Project\\sugarScan\\assets_dev\\upstream\\datacluster-glucometer-ocr\\glucometer_images\\20210811_09_17_43_524_000_rsGisR1i8VXny1ohxxD9oh1Xxhn1_F_3000_4000.jpg",
+      "image_sha256": "e8d35a29f8cd79dda1b36b296ba40f988fd0241208d1467dc5c8c4c78b78ca3c",
+      "category": "non_glucose_device",
+      "visible_text": "33.0",
+      "visible_unit": "degC",
+      "readability": "readable",
+      "full_frame_context_and_reason": "Handheld thermometer; Body and degrees C visible on green screen.",
+      "visual_flags": [
+        "non_glucose_device"
+      ],
+      "evidence": [
+        "full_sheet_1.png",
+        "manual_detail_06.png",
+        "manual_detail_06.json"
+      ],
+      "gt_change_approved": false,
+      "evaluation_or_training_target": "unchanged; review sidecar only",
+      "manual_box_normalized": [
+        0.32,
+        0.48,
+        0.67,
+        0.82
+      ]
+    },
+    {
+      "index": 7,
+      "id": "datacluster/20210811_09_49_28_170_000_FHJvOrcQpIQT1LdwIUWJxmX1Lie2_F_3000_4000 (1)",
+      "image_path": "D:\\Project\\sugarScan\\assets_dev\\upstream\\datacluster-glucometer-ocr\\glucometer_images\\20210811_09_49_28_170_000_FHJvOrcQpIQT1LdwIUWJxmX1Lie2_F_3000_4000 (1).jpg",
+      "image_sha256": "69e0673f7d2f3c991faa128fda0ce36b3d99a86106f9c06bc3db4054af2e4643",
+      "category": "clock_format_setting",
+      "visible_text": "12H",
+      "visible_unit": null,
+      "readability": "readable",
+      "full_frame_context_and_reason": "On Call Plus; large H suffix clearly visible.",
+      "visual_flags": [
+        "minor_tilt"
+      ],
+      "evidence": [
+        "full_sheet_1.png",
+        "manual_detail_07.png",
+        "manual_detail_07.json"
+      ],
+      "gt_change_approved": false,
+      "evaluation_or_training_target": "unchanged; review sidecar only",
+      "manual_box_normalized": [
+        0.26,
+        0.24,
+        0.76,
+        0.61
+      ]
+    },
+    {
+      "index": 8,
+      "id": "datacluster/20210811_15_04_27_289_000_FHJvOrcQpIQT1LdwIUWJxmX1Lie2_F_3000_4000 (1)",
+      "image_path": "D:\\Project\\sugarScan\\assets_dev\\upstream\\datacluster-glucometer-ocr\\glucometer_images\\20210811_15_04_27_289_000_FHJvOrcQpIQT1LdwIUWJxmX1Lie2_F_3000_4000 (1).jpg",
+      "image_sha256": "59e6cfc000bc7ae3cd9e3b13aa7a9f955f34313791d0c427f3f3838fa817c586",
+      "category": "clock_format_setting",
+      "visible_text": "12H",
+      "visible_unit": null,
+      "readability": "readable",
+      "full_frame_context_and_reason": "On Call Plus; final H is distinct from 4 despite reflection.",
+      "visual_flags": [
+        "reflection"
+      ],
+      "evidence": [
+        "full_sheet_1.png",
+        "manual_detail_08.png",
+        "manual_detail_08.json"
+      ],
+      "gt_change_approved": false,
+      "evaluation_or_training_target": "unchanged; review sidecar only",
+      "manual_box_normalized": [
+        0.22,
+        0.3,
+        0.72,
+        0.66
+      ]
+    },
+    {
+      "index": 9,
+      "id": "datacluster/20210813_09_01_56_005_000_cJhKs4LtDXf6buACr8L2lgfuy2b2_F_3264_2448",
+      "image_path": "D:\\Project\\sugarScan\\assets_dev\\upstream\\datacluster-glucometer-ocr\\glucometer_images\\20210813_09_01_56_005_000_cJhKs4LtDXf6buACr8L2lgfuy2b2_F_3264_2448.jpg",
+      "image_sha256": "0c64d75e8ba0bc25ed9f340ea44acce45d8afcffcb4ef0dc6c6fea02d84dc579",
+      "category": "segment_test_or_unknown_status",
+      "visible_text": "888",
+      "visible_unit": "mg/dL",
+      "readability": "readable_status_uncertain",
+      "full_frame_context_and_reason": "Accu-Chek Active with test strip; three all-segment glyphs resemble 888. Mode is not established by a still image; do not promote to measured glucose.",
+      "visual_flags": [
+        "faint",
+        "reflection"
+      ],
+      "evidence": [
+        "full_sheet_1.png",
+        "manual_detail_09.png",
+        "manual_detail_09.json"
+      ],
+      "gt_change_approved": false,
+      "evaluation_or_training_target": "unchanged; review sidecar only",
+      "manual_box_normalized": [
+        0.29,
+        0.26,
+        0.72,
+        0.58
+      ]
+    },
+    {
+      "index": 10,
+      "id": "datacluster/20210816_14_23_03_822_000_MkfwhctJoRRL9mpPGvONc64KmWh1_F_3264_2448",
+      "image_path": "D:\\Project\\sugarScan\\assets_dev\\upstream\\datacluster-glucometer-ocr\\glucometer_images\\20210816_14_23_03_822_000_MkfwhctJoRRL9mpPGvONc64KmWh1_F_3264_2448.jpg",
+      "image_sha256": "e1c08c8138f16c559efa55bcc8c208e46b8c46436670836e90b28713fdd83d75",
+      "category": "code_display",
+      "visible_text": "832",
+      "visible_unit": null,
+      "readability": "readable",
+      "full_frame_context_and_reason": "SugarChek Advance; explicit Code above 832, screen cover appears scratched.",
+      "visual_flags": [
+        "surface_scratches"
+      ],
+      "evidence": [
+        "full_sheet_1.png",
+        "manual_detail_10.png",
+        "manual_detail_10.json"
+      ],
+      "gt_change_approved": false,
+      "evaluation_or_training_target": "unchanged; review sidecar only",
+      "manual_box_normalized": [
+        0.38,
+        0.41,
+        0.63,
+        0.61
+      ]
+    },
+    {
+      "index": 11,
+      "id": "datacluster/20210822_10_14_41_356_000_zFML3pShSPYJ5zVUd9nMmwkObIo1_F_2448_3264",
+      "image_path": "D:\\Project\\sugarScan\\assets_dev\\upstream\\datacluster-glucometer-ocr\\glucometer_images\\20210822_10_14_41_356_000_zFML3pShSPYJ5zVUd9nMmwkObIo1_F_2448_3264.jpg",
+      "image_sha256": "037c3dbd07815fd1101749e507a1d7350127299421cd2ce267fd23de624ec839",
+      "category": "clock_format_setting",
+      "visible_text": "12H",
+      "visible_unit": null,
+      "readability": "readable",
+      "full_frame_context_and_reason": "On Call Plus; H suffix visible despite blur and reflection.",
+      "visual_flags": [
+        "blur",
+        "reflection",
+        "small_in_frame"
+      ],
+      "evidence": [
+        "full_sheet_1.png",
+        "manual_detail_11.png",
+        "manual_detail_11.json"
+      ],
+      "gt_change_approved": false,
+      "evaluation_or_training_target": "unchanged; review sidecar only",
+      "manual_box_normalized": [
+        0.37,
+        0.54,
+        0.58,
+        0.73
+      ]
+    },
+    {
+      "index": 12,
+      "id": "datacluster/20210828_17_30_05_085_000_8svWcOR3oWa3YEU7iM91BDriYhf1_F_4160_3120 (1)",
+      "image_path": "D:\\Project\\sugarScan\\assets_dev\\upstream\\datacluster-glucometer-ocr\\glucometer_images\\20210828_17_30_05_085_000_8svWcOR3oWa3YEU7iM91BDriYhf1_F_4160_3120 (1).jpg",
+      "image_sha256": "c3e7bb4b19aabee87c13c2b9dd601c8721b7d1a50867c6bdde2dea77bc171699",
+      "category": "error_display",
+      "visible_text": "Er2",
+      "visible_unit": null,
+      "readability": "readable_status",
+      "full_frame_context_and_reason": "OneTouch device; error-like Er2 text rather than glucose digits. Exact error semantics not identified.",
+      "visual_flags": [
+        "underexposure",
+        "backlight",
+        "blur"
+      ],
+      "evidence": [
+        "full_sheet_2.png",
+        "manual_detail_12.png",
+        "manual_detail_12.json"
+      ],
+      "gt_change_approved": false,
+      "evaluation_or_training_target": "unchanged; review sidecar only",
+      "manual_box_normalized": [
+        0.28,
+        0.37,
+        0.57,
+        0.56
+      ]
+    },
+    {
+      "index": 13,
+      "id": "datacluster/20210831_18_03_44_737_000_KHmDZV1nA9afQm6C1fZ6iGmNRl82_F_4160_3120 (1)",
+      "image_path": "D:\\Project\\sugarScan\\assets_dev\\upstream\\datacluster-glucometer-ocr\\glucometer_images\\20210831_18_03_44_737_000_KHmDZV1nA9afQm6C1fZ6iGmNRl82_F_4160_3120 (1).jpg",
+      "image_sha256": "5e873ec5b13718588e9b99615a9547a215f77bc4db4b8a80e4a4054b0a276434",
+      "category": "readable_glucose_display_mmol_l",
+      "visible_text": "8.6",
+      "visible_unit": "mmol/L",
+      "readability": "readable",
+      "full_frame_context_and_reason": "Handheld EzSmart; decimal 8.6 and mmol/l below, Mem at lower left.",
+      "visual_flags": [
+        "minor_tilt"
+      ],
+      "evidence": [
+        "full_sheet_2.png",
+        "manual_detail_13.png",
+        "manual_detail_13.json"
+      ],
+      "gt_change_approved": false,
+      "evaluation_or_training_target": "unchanged; review sidecar only",
+      "manual_box_normalized": [
+        0.34,
+        0.32,
+        0.68,
+        0.53
+      ]
+    },
+    {
+      "index": 14,
+      "id": "datacluster/20210831_18_04_01_354_000_KHmDZV1nA9afQm6C1fZ6iGmNRl82_F_4160_3120 (1)",
+      "image_path": "D:\\Project\\sugarScan\\assets_dev\\upstream\\datacluster-glucometer-ocr\\glucometer_images\\20210831_18_04_01_354_000_KHmDZV1nA9afQm6C1fZ6iGmNRl82_F_4160_3120 (1).jpg",
+      "image_sha256": "00d7ecc9b0f2666ef376a5dbc9fa69d3d74c024bbb6504bb822d8fd8b25e0879",
+      "category": "readable_glucose_display_mmol_l",
+      "visible_text": "6.2",
+      "visible_unit": "mmol/L",
+      "readability": "readable",
+      "full_frame_context_and_reason": "Handheld EzSmart; 6.2 and mmol/l are readable in native detail despite blur; memory context visible.",
+      "visual_flags": [
+        "blur",
+        "minor_tilt"
+      ],
+      "evidence": [
+        "full_sheet_2.png",
+        "manual_detail_14.png",
+        "manual_detail_14.json"
+      ],
+      "gt_change_approved": false,
+      "evaluation_or_training_target": "unchanged; review sidecar only",
+      "manual_box_normalized": [
+        0.36,
+        0.28,
+        0.63,
+        0.47
+      ]
+    },
+    {
+      "index": 15,
+      "id": "datacluster/20210831_18_04_08_951_000_KHmDZV1nA9afQm6C1fZ6iGmNRl82_F_4160_3120",
+      "image_path": "D:\\Project\\sugarScan\\assets_dev\\upstream\\datacluster-glucometer-ocr\\glucometer_images\\20210831_18_04_08_951_000_KHmDZV1nA9afQm6C1fZ6iGmNRl82_F_4160_3120.jpg",
+      "image_sha256": "d16193877fb77b93eb099cb33f87efd2fa30aa709a470c287611495bd3ac91ac",
+      "category": "readable_glucose_display_mmol_l",
+      "visible_text": "9.7",
+      "visible_unit": "mmol/L",
+      "readability": "readable",
+      "full_frame_context_and_reason": "Handheld EzSmart; 9.7 and mmol/l visible, left-side reflection.",
+      "visual_flags": [
+        "reflection"
+      ],
+      "evidence": [
+        "full_sheet_2.png",
+        "manual_detail_15.png",
+        "manual_detail_15.json"
+      ],
+      "gt_change_approved": false,
+      "evaluation_or_training_target": "unchanged; review sidecar only",
+      "manual_box_normalized": [
+        0.36,
+        0.4,
+        0.61,
+        0.58
+      ]
+    },
+    {
+      "index": 16,
+      "id": "datacluster/20210831_18_04_08_951_000_KHmDZV1nA9afQm6C1fZ6iGmNRl82_F_4160_3120 (1)",
+      "image_path": "D:\\Project\\sugarScan\\assets_dev\\upstream\\datacluster-glucometer-ocr\\glucometer_images\\20210831_18_04_08_951_000_KHmDZV1nA9afQm6C1fZ6iGmNRl82_F_4160_3120 (1).jpg",
+      "image_sha256": "d16193877fb77b93eb099cb33f87efd2fa30aa709a470c287611495bd3ac91ac",
+      "category": "readable_glucose_display_mmol_l",
+      "visible_text": "9.7",
+      "visible_unit": "mmol/L",
+      "readability": "readable",
+      "full_frame_context_and_reason": "Handheld EzSmart; 9.7 and mmol/l visible. Very similar composition to index 15; no claim of independent scene.",
+      "visual_flags": [
+        "reflection"
+      ],
+      "evidence": [
+        "full_sheet_2.png",
+        "manual_detail_16.png",
+        "manual_detail_16.json"
+      ],
+      "gt_change_approved": false,
+      "evaluation_or_training_target": "unchanged; review sidecar only",
+      "manual_box_normalized": [
+        0.35,
+        0.39,
+        0.62,
+        0.59
+      ]
+    },
+    {
+      "index": 17,
+      "id": "datacluster/20210831_18_04_24_668_000_KHmDZV1nA9afQm6C1fZ6iGmNRl82_F_4160_3120",
+      "image_path": "D:\\Project\\sugarScan\\assets_dev\\upstream\\datacluster-glucometer-ocr\\glucometer_images\\20210831_18_04_24_668_000_KHmDZV1nA9afQm6C1fZ6iGmNRl82_F_4160_3120.jpg",
+      "image_sha256": "59c83eece2293ff94ca26767e43f09642b20d7f40a41a15e5696976d4441ca88",
+      "category": "readable_glucose_display_mmol_l",
+      "visible_text": "6.9",
+      "visible_unit": "mmol/L",
+      "readability": "readable",
+      "full_frame_context_and_reason": "Handheld EzSmart; decimal 6.9 with mmol/l beneath despite dimness and tilt.",
+      "visual_flags": [
+        "underexposure",
+        "tilt"
+      ],
+      "evidence": [
+        "full_sheet_2.png",
+        "manual_detail_17.png",
+        "manual_detail_17.json"
+      ],
+      "gt_change_approved": false,
+      "evaluation_or_training_target": "unchanged; review sidecar only",
+      "manual_box_normalized": [
+        0.25,
+        0.28,
+        0.56,
+        0.49
+      ]
+    },
+    {
+      "index": 18,
+      "id": "datacluster/20210831_18_04_32_701_000_KHmDZV1nA9afQm6C1fZ6iGmNRl82_F_4160_3120 (1)",
+      "image_path": "D:\\Project\\sugarScan\\assets_dev\\upstream\\datacluster-glucometer-ocr\\glucometer_images\\20210831_18_04_32_701_000_KHmDZV1nA9afQm6C1fZ6iGmNRl82_F_4160_3120 (1).jpg",
+      "image_sha256": "fe5082b2f2e709091d8c2f966e6804d9fb6dee20bccb62d988fa4a5cbe244947",
+      "category": "readable_glucose_display_mmol_l",
+      "visible_text": "6.8",
+      "visible_unit": "mmol/L",
+      "readability": "readable",
+      "full_frame_context_and_reason": "Handheld EzSmart; decimal 6.8; mmol/l faint but distinguishable under main digits.",
+      "visual_flags": [
+        "underexposure"
+      ],
+      "evidence": [
+        "full_sheet_3.png",
+        "manual_detail_18.png",
+        "manual_detail_18.json"
+      ],
+      "gt_change_approved": false,
+      "evaluation_or_training_target": "unchanged; review sidecar only",
+      "manual_box_normalized": [
+        0.35,
+        0.32,
+        0.61,
+        0.51
+      ]
+    },
+    {
+      "index": 19,
+      "id": "datacluster/20210831_18_05_01_809_000_KHmDZV1nA9afQm6C1fZ6iGmNRl82_F_4160_3120",
+      "image_path": "D:\\Project\\sugarScan\\assets_dev\\upstream\\datacluster-glucometer-ocr\\glucometer_images\\20210831_18_05_01_809_000_KHmDZV1nA9afQm6C1fZ6iGmNRl82_F_4160_3120.jpg",
+      "image_sha256": "bcb75da8422a2cf3b7b668f25c1c9603e878b03c7276bf39d2f7d798c3044c96",
+      "category": "readable_glucose_display_unit_uncertain",
+      "visible_text": "14.0",
+      "visible_unit": null,
+      "readability": "value_readable_unit_unresolved",
+      "full_frame_context_and_reason": "Handheld EzSmart; decimal 14.0 is readable, unit text too blurred to independently confirm. Same-looking device is insufficient to assert unit.",
+      "visual_flags": [
+        "blur"
+      ],
+      "evidence": [
+        "full_sheet_3.png",
+        "manual_detail_19.png",
+        "manual_detail_19.json"
+      ],
+      "gt_change_approved": false,
+      "evaluation_or_training_target": "unchanged; review sidecar only",
+      "manual_box_normalized": [
+        0.38,
+        0.21,
+        0.74,
+        0.48
+      ]
+    },
+    {
+      "index": 20,
+      "id": "datacluster/20210831_18_05_10_265_000_KHmDZV1nA9afQm6C1fZ6iGmNRl82_F_4160_3120 (1)",
+      "image_path": "D:\\Project\\sugarScan\\assets_dev\\upstream\\datacluster-glucometer-ocr\\glucometer_images\\20210831_18_05_10_265_000_KHmDZV1nA9afQm6C1fZ6iGmNRl82_F_4160_3120 (1).jpg",
+      "image_sha256": "d88a7e1973c34e97f6171570e40efa9617d36d14ef84b8b96c4c861eb705a17d",
+      "category": "readable_glucose_display_mmol_l",
+      "visible_text": "6.8",
+      "visible_unit": "mmol/L",
+      "readability": "readable",
+      "full_frame_context_and_reason": "EzSmart in meter case on floor; decimal 6.8 and mmol/l visible.",
+      "visual_flags": [
+        "small_in_frame"
+      ],
+      "evidence": [
+        "full_sheet_3.png",
+        "manual_detail_20.png",
+        "manual_detail_20.json"
+      ],
+      "gt_change_approved": false,
+      "evaluation_or_training_target": "unchanged; review sidecar only",
+      "manual_box_normalized": [
+        0.35,
+        0.37,
+        0.54,
+        0.53
+      ]
+    },
+    {
+      "index": 21,
+      "id": "datacluster/20210831_18_05_25_676_000_KHmDZV1nA9afQm6C1fZ6iGmNRl82_F_4160_3120 (1)",
+      "image_path": "D:\\Project\\sugarScan\\assets_dev\\upstream\\datacluster-glucometer-ocr\\glucometer_images\\20210831_18_05_25_676_000_KHmDZV1nA9afQm6C1fZ6iGmNRl82_F_4160_3120 (1).jpg",
+      "image_sha256": "b77c3dbb195edd40cd610585fe722876e65e3c92cfc6de29d83bb6eb2c63a2ec",
+      "category": "readable_glucose_display_unit_uncertain",
+      "visible_text": "10.9",
+      "visible_unit": null,
+      "readability": "value_readable_unit_unresolved",
+      "full_frame_context_and_reason": "Handheld EzSmart; 10.9 readable; bright screen washes out the small unit label. Do not infer unit from appearance alone.",
+      "visual_flags": [
+        "overexposure",
+        "small_in_frame"
+      ],
+      "evidence": [
+        "full_sheet_3.png",
+        "manual_detail_21.png",
+        "manual_detail_21.json"
+      ],
+      "gt_change_approved": false,
+      "evaluation_or_training_target": "unchanged; review sidecar only",
+      "manual_box_normalized": [
+        0.4,
+        0.45,
+        0.59,
+        0.57
+      ]
+    },
+    {
+      "index": 22,
+      "id": "datacluster/20210831_18_05_43_765_000_KHmDZV1nA9afQm6C1fZ6iGmNRl82_F_4160_3120 (1)",
+      "image_path": "D:\\Project\\sugarScan\\assets_dev\\upstream\\datacluster-glucometer-ocr\\glucometer_images\\20210831_18_05_43_765_000_KHmDZV1nA9afQm6C1fZ6iGmNRl82_F_4160_3120 (1).jpg",
+      "image_sha256": "82c3bb33ab84065a9f7a5af5fec10b97e9272a838f5d2c33b593b7cc86c71e1d",
+      "category": "zeros_unknown_mode",
+      "visible_text": "000",
+      "visible_unit": null,
+      "readability": "readable_mode_unresolved",
+      "full_frame_context_and_reason": "Handheld EzSmart shows three zeros and a small mark below left. No independently readable unit/mode label; not enough evidence for a measured glucose value or CODE.",
+      "visual_flags": [
+        "tilt",
+        "dim"
+      ],
+      "evidence": [
+        "full_sheet_3.png",
+        "manual_detail_22.png",
+        "manual_detail_22.json"
+      ],
+      "gt_change_approved": false,
+      "evaluation_or_training_target": "unchanged; review sidecar only",
+      "manual_box_normalized": [
+        0.2,
+        0.36,
+        0.53,
+        0.61
+      ]
+    },
+    {
+      "index": 23,
+      "id": "datacluster/20210902_11_51_46_995_000_7wdpMNTnwhVqpIaSuUULphFU0Uq1_F_3264_2448",
+      "image_path": "D:\\Project\\sugarScan\\assets_dev\\upstream\\datacluster-glucometer-ocr\\glucometer_images\\20210902_11_51_46_995_000_7wdpMNTnwhVqpIaSuUULphFU0Uq1_F_3264_2448.jpg",
+      "image_sha256": "cea570325902a20ac3db475bf2039258de36fe7104ec85739004bb5b536fb7eb",
+      "category": "difficult_glucose_candidate",
+      "visible_text": null,
+      "visible_unit": "mg/dL",
+      "readability": "unresolved",
+      "full_frame_context_and_reason": "Full-frame meter and mg/dL text visible, but glare covers left/central digits and blur obscures strokes. Rightmost 4 visible; do not force full transcription.",
+      "visual_flags": [
+        "strong_glare",
+        "blur"
+      ],
+      "evidence": [
+        "full_sheet_3.png",
+        "manual_detail_23.png",
+        "manual_detail_23.json"
+      ],
+      "gt_change_approved": false,
+      "evaluation_or_training_target": "unchanged; review sidecar only",
+      "manual_box_normalized": [
+        0.2,
+        0.21,
+        0.72,
+        0.54
+      ]
+    },
+    {
+      "index": 24,
+      "id": "datacluster/20210902_11_56_02_129_000_KHmDZV1nA9afQm6C1fZ6iGmNRl82_F_4160_3120 (1)",
+      "image_path": "D:\\Project\\sugarScan\\assets_dev\\upstream\\datacluster-glucometer-ocr\\glucometer_images\\20210902_11_56_02_129_000_KHmDZV1nA9afQm6C1fZ6iGmNRl82_F_4160_3120 (1).jpg",
+      "image_sha256": "71527568877ac7e661ec82daa235c071a5635e5f79b8aaf07b3b663894da65b9",
+      "category": "readable_glucose_display_mmol_l",
+      "visible_text": "6.2",
+      "visible_unit": "mmol/L",
+      "readability": "readable",
+      "full_frame_context_and_reason": "Handheld EzSmart; 6.2, Mem and mmol/l visible; reflection on right.",
+      "visual_flags": [
+        "reflection",
+        "tilt"
+      ],
+      "evidence": [
+        "full_sheet_4.png",
+        "manual_detail_24.png",
+        "manual_detail_24.json"
+      ],
+      "gt_change_approved": false,
+      "evaluation_or_training_target": "unchanged; review sidecar only",
+      "manual_box_normalized": [
+        0.44,
+        0.24,
+        0.79,
+        0.54
+      ]
+    },
+    {
+      "index": 25,
+      "id": "datacluster/20210902_11_56_10_870_000_KHmDZV1nA9afQm6C1fZ6iGmNRl82_F_4160_3120 (1)",
+      "image_path": "D:\\Project\\sugarScan\\assets_dev\\upstream\\datacluster-glucometer-ocr\\glucometer_images\\20210902_11_56_10_870_000_KHmDZV1nA9afQm6C1fZ6iGmNRl82_F_4160_3120 (1).jpg",
+      "image_sha256": "ecb8aea5546a0ed04e5bfe48065cc27497f48b1be8076f5df6e005ea3cd855fc",
+      "category": "readable_glucose_display_mmol_l",
+      "visible_text": "6.0",
+      "visible_unit": "mmol/L",
+      "readability": "readable",
+      "full_frame_context_and_reason": "Handheld EzSmart; decimal 6.0 and mmol/l visible. Reflection crosses the last digit, but absent middle bar and closed outline support 0.",
+      "visual_flags": [
+        "reflection",
+        "tilt"
+      ],
+      "evidence": [
+        "full_sheet_4.png",
+        "manual_detail_25.png",
+        "manual_detail_25.json"
+      ],
+      "gt_change_approved": false,
+      "evaluation_or_training_target": "unchanged; review sidecar only",
+      "manual_box_normalized": [
+        0.51,
+        0.31,
+        0.8,
+        0.56
+      ]
+    },
+    {
+      "index": 26,
+      "id": "datacluster/20210902_11_56_25_567_000_KHmDZV1nA9afQm6C1fZ6iGmNRl82_F_4160_3120 (1)",
+      "image_path": "D:\\Project\\sugarScan\\assets_dev\\upstream\\datacluster-glucometer-ocr\\glucometer_images\\20210902_11_56_25_567_000_KHmDZV1nA9afQm6C1fZ6iGmNRl82_F_4160_3120 (1).jpg",
+      "image_sha256": "e17777898f7730ec0e005e1fb5ea8b973e1d3c5e689e843688fc1e9b1e4c19c2",
+      "category": "readable_glucose_display_mmol_l",
+      "visible_text": "14.0",
+      "visible_unit": "mmol/L",
+      "readability": "readable",
+      "full_frame_context_and_reason": "Handheld EzSmart; decimal 14.0, Mem and mmol/l visible despite reflection.",
+      "visual_flags": [
+        "reflection"
+      ],
+      "evidence": [
+        "full_sheet_4.png",
+        "manual_detail_26.png",
+        "manual_detail_26.json"
+      ],
+      "gt_change_approved": false,
+      "evaluation_or_training_target": "unchanged; review sidecar only",
+      "manual_box_normalized": [
+        0.42,
+        0.37,
+        0.72,
+        0.64
+      ]
+    },
+    {
+      "index": 27,
+      "id": "datacluster/20210902_11_56_52_440_000_KHmDZV1nA9afQm6C1fZ6iGmNRl82_F_4160_3120",
+      "image_path": "D:\\Project\\sugarScan\\assets_dev\\upstream\\datacluster-glucometer-ocr\\glucometer_images\\20210902_11_56_52_440_000_KHmDZV1nA9afQm6C1fZ6iGmNRl82_F_4160_3120.jpg",
+      "image_sha256": "ff0a0a1385a33b3a9558d3d49fd6b36bd16e3ecf020a0f77ee1614d0dbc7547f",
+      "category": "readable_glucose_display_mmol_l",
+      "visible_text": "6.8",
+      "visible_unit": "mmol/L",
+      "readability": "readable",
+      "full_frame_context_and_reason": "Handheld EzSmart; decimal 6.8 and mmol/l beneath visible; display dim.",
+      "visual_flags": [
+        "underexposure"
+      ],
+      "evidence": [
+        "full_sheet_4.png",
+        "manual_detail_27.png",
+        "manual_detail_27.json"
+      ],
+      "gt_change_approved": false,
+      "evaluation_or_training_target": "unchanged; review sidecar only",
+      "manual_box_normalized": [
+        0.5,
+        0.31,
+        0.77,
+        0.49
+      ]
+    },
+    {
+      "index": 28,
+      "id": "datacluster/20210902_11_57_20_320_000_KHmDZV1nA9afQm6C1fZ6iGmNRl82_F_4160_3120 (1)",
+      "image_path": "D:\\Project\\sugarScan\\assets_dev\\upstream\\datacluster-glucometer-ocr\\glucometer_images\\20210902_11_57_20_320_000_KHmDZV1nA9afQm6C1fZ6iGmNRl82_F_4160_3120 (1).jpg",
+      "image_sha256": "6e12a7e1d072295599436a095d83a20065f00df51fa6c1b63c8b167f59751351",
+      "category": "readable_glucose_display_mmol_l",
+      "visible_text": "9.7",
+      "visible_unit": "mmol/L",
+      "readability": "readable",
+      "full_frame_context_and_reason": "Handheld EzSmart; decimal 9.7 and faint mmol/l visible in native detail.",
+      "visual_flags": [
+        "underexposure"
+      ],
+      "evidence": [
+        "full_sheet_4.png",
+        "manual_detail_28.png",
+        "manual_detail_28.json"
+      ],
+      "gt_change_approved": false,
+      "evaluation_or_training_target": "unchanged; review sidecar only",
+      "manual_box_normalized": [
+        0.41,
+        0.46,
+        0.72,
+        0.66
+      ]
+    },
+    {
+      "index": 29,
+      "id": "datacluster/20210902_17_34_24_977_000_8svWcOR3oWa3YEU7iM91BDriYhf1_F_4160_3120",
+      "image_path": "D:\\Project\\sugarScan\\assets_dev\\upstream\\datacluster-glucometer-ocr\\glucometer_images\\20210902_17_34_24_977_000_8svWcOR3oWa3YEU7iM91BDriYhf1_F_4160_3120.jpg",
+      "image_sha256": "dc745f4dc68e282d84e6e9b249df796f639813141c840c6a8a8a15a335f25b97",
+      "category": "difficult_glucose_candidate",
+      "visible_text": null,
+      "visible_unit": null,
+      "readability": "unresolved",
+      "full_frame_context_and_reason": "OneTouch Select Plus in full frame; blurred large glyphs begin 12 and last resembles 6, but exact full value and small unit text remain unapproved. No predicted number used as a label.",
+      "visual_flags": [
+        "strong_blur",
+        "reflection"
+      ],
+      "evidence": [
+        "full_sheet_4.png",
+        "manual_detail_29.png",
+        "manual_detail_29.json"
+      ],
+      "gt_change_approved": false,
+      "evaluation_or_training_target": "unchanged; review sidecar only",
+      "manual_box_normalized": [
+        0.2,
+        0.5,
+        0.78,
+        0.75
+      ]
+    },
+    {
+      "index": 30,
+      "id": "datacluster/20210902_18_05_05_843_000_KHmDZV1nA9afQm6C1fZ6iGmNRl82_F_4160_3120",
+      "image_path": "D:\\Project\\sugarScan\\assets_dev\\upstream\\datacluster-glucometer-ocr\\glucometer_images\\20210902_18_05_05_843_000_KHmDZV1nA9afQm6C1fZ6iGmNRl82_F_4160_3120.jpg",
+      "image_sha256": "0b6eb9d458d5ed359859f4583325971211a07fdcf83e537834c7adbd7562a296",
+      "category": "readable_glucose_display_mmol_l",
+      "visible_text": "10.9",
+      "visible_unit": "mmol/L",
+      "readability": "readable",
+      "full_frame_context_and_reason": "Handheld EzSmart; decimal 10.9 and mmol/l visible on dark display.",
+      "visual_flags": [
+        "underexposure",
+        "tilt"
+      ],
+      "evidence": [
+        "full_sheet_5.png",
+        "manual_detail_30.png",
+        "manual_detail_30.json"
+      ],
+      "gt_change_approved": false,
+      "evaluation_or_training_target": "unchanged; review sidecar only",
+      "manual_box_normalized": [
+        0.26,
+        0.4,
+        0.56,
+        0.61
+      ]
+    }
+  ]
+}
