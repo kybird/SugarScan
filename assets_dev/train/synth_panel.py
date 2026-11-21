@@ -1105,7 +1105,7 @@ def _reflection_mask(W, H, kind, orng):
 
 
 def render_panel(value, rng, profile=None, scene="panel", trait=None,
-                 skip_digits=False, screen_mode="glucose"):
+                 skip_digits=False, screen_mode="glucose", render_options=None):
     """물리 패널 한 장. 반환 dict:
       panel   최종 캔버스(uint8, 긴 변 896)
       quad    밴드 쿼드 4x2(float32, 캔버스 픽셀, TL-TR-BR-BL) — 이미지와 같은
@@ -1120,6 +1120,18 @@ def render_panel(value, rng, profile=None, scene="panel", trait=None,
     할 수 있고, 렌더러 수정으로 재렌더해도 축 내용이 동결된다.
     밀도는 광학 뒤에 재서 목표에 못 미치면 부족분을 올려 최대 3회 재렌더한다 —
     계수 추측으로 맞추지 않는다(1판의 교훈)."""
+    if render_options is not None:
+        allowed = {"zoom_range", "allow_clip_shot", "min_band_frac", "pose_scale",
+                   "shared_numeric_layout", "isolated_optics"}
+        unknown = set(render_options) - allowed
+        if unknown:
+            raise ValueError(f"unknown render options: {sorted(unknown)}")
+        if "zoom_range" in render_options:
+            lo, hi = render_options["zoom_range"]
+            if not 0 < lo <= hi <= 1:
+                raise ValueError("zoom_range must satisfy 0 < lo <= hi <= 1")
+        if render_options.get("min_band_frac", 0) < 0:
+            raise ValueError("min_band_frac must be nonnegative")
     # 7 두 종류 뽑기(사람 결정 2026-10-04 "A+B+C , A+B+C+F 이렇게 두개야") —
     # 장(패널) 단위로 일관 적용(한 LCD 의 폰트 드라이버는 하나다). 라벨은
     # 항상 '7' — 모델이 두 형태 모두 7 로 읽어야 한다. **항상 rng 2개를
@@ -1174,7 +1186,7 @@ def render_panel(value, rng, profile=None, scene="panel", trait=None,
     # 결과를 재서 보고만 한다(manifest.density).
     return _render_once(value, rng, profile, pid, inverted, scene=scene,
                         trait=trait, skip_digits=skip_digits,
-                        screen_mode=screen_mode)
+                        screen_mode=screen_mode, render_options=render_options)
 
 
 def _gpc_bg_contrast(img, quad, glass_rect):
@@ -1218,10 +1230,12 @@ def glyph_plane_score(img, quad, glyph_warped, glass_rect, ink_thr=None):
 
 
 def _render_once(value, rng, profile, pid, inverted, scene="panel", trait=None,
-                 skip_digits=False, screen_mode="glucose"):
+                 skip_digits=False, screen_mode="glucose", render_options=None):
     # 코드 화면은 3자리 고정폭 zero-pad(OneTouch Ultra 등 실측: 코드 25→"025").
     # 혈당 판독은 절대 앞에 0 이 안 붙는다 — 자릿수 형태 자체가 구분 신호다.
-    label = f"{value:03d}" if screen_mode == "code" else str(value)
+    options = render_options or {}
+    label = (f"{value:03d}" if screen_mode == "code"
+             and not options.get("shared_numeric_layout") else str(value))
     assert label.isdigit(), f"라벨 오염: {label!r}"
 
     # 촬영 변인(광학·카메라 포즈)은 **화면 내용과 독립**이어야 한다. 같은 rng
@@ -1235,6 +1249,16 @@ def _render_once(value, rng, profile, pid, inverted, scene="panel", trait=None,
     # 여기서 한 번 갈라 두면 배치를 바꿔도 조명·각도는 그대로다.
     _oseed = rng.getrandbits(63)
     _orng = random.Random(_oseed)
+    _effect_rng = (random.Random(_oseed ^ 0x7A29C4D3)
+                   if options.get("isolated_optics") else rng)
+    code_boxes = []
+
+    def _draw_text(*args, **kwargs):
+        width = _lcd_text(*args, **kwargs)
+        if args[3] == "CODE":
+            code_boxes.append([float(args[1]), float(args[2]),
+                               float(args[1] + width), float(args[2] + args[4])])
+        return width
     # 배경 난수는 **따로** 둔다(SPEC §9.7.2). 여기서 rng 를 한 번 더
     # 뽑으면 소비 순서가 밀려 같은 시드에서 기기·자세·값이 전부 달라지고,
     # 그러면 '배경만 바꾼 비교'가 아니게 된다. 그래서 **이미 뽑은 씨앗을
@@ -2306,7 +2330,7 @@ def _render_once(value, rng, profile, pid, inverted, scene="panel", trait=None,
                                               _tw_, _h_, f"wide:{_nm}"),
                              f"wide:{_nm}"):
                         _r = placer.rects[-1]
-                        _lcd_text(img, _r[0], _r[1], _txt, _h_, ink_small,
+                        _draw_text(img, _r[0], _r[1], _txt, _h_, ink_small,
                                   "wide", heights=text_heights, thick=aux_t, slant=aux_slant,
                   digit_mask=_dmask, digit_w=_dw(aux_h))
                         used_texts.add(_txt)
@@ -2321,7 +2345,7 @@ def _render_once(value, rng, profile, pid, inverted, scene="panel", trait=None,
                 if _ry > y0 + dh - 2 and _ry + aux_h < qy0 + band_h:
                     _tw_ = seg_text_width(_ut, aux_h, aux_slant, _dw(aux_h))
                     if qx0 + 10 + _tw_ < fx0 or _tw_ < qw:
-                        _lcd_text(img, max(int(qx0) + 10, int(qx0 + qw - 10 - _tw_)),
+                        _draw_text(img, max(int(qx0) + 10, int(qx0 + qw - 10 - _tw_)),
                                   _ry, _ut, aux_h, ink_small, "wide",
                                   heights=text_heights, thick=aux_t,
                                   slant=aux_slant)
@@ -2336,7 +2360,7 @@ def _render_once(value, rng, profile, pid, inverted, scene="panel", trait=None,
                 if rng.random() < 0.85:
                     _tw_ = seg_text_width(_ut, aux_h, aux_slant, _dw(aux_h))
                     if qx0 + 10 + _tw_ < fx0:
-                        _lcd_text(img, qx0 + 10, _ry, _ut, aux_h, ink_small,
+                        _draw_text(img, qx0 + 10, _ry, _ut, aux_h, ink_small,
                                   "wide", heights=text_heights, thick=aux_t, slant=aux_slant,
                   digit_mask=_dmask, digit_w=_dw(aux_h))
                         used_texts.add(_ut)
@@ -2345,7 +2369,7 @@ def _render_once(value, rng, profile, pid, inverted, scene="panel", trait=None,
                     _tw2 = seg_text_width(_tt, aux_h, aux_slant, _dw(aux_h))
                     _tx = int(qx0 + qw - 10 - _tw2)
                     if _tx > fx0 + field_all_w + 6:
-                        _lcd_text(img, _tx, _ry, _tt, aux_h, ink_small,
+                        _draw_text(img, _tx, _ry, _tt, aux_h, ink_small,
                                   "wide", heights=text_heights, thick=aux_t, slant=aux_slant,
                   digit_mask=_dmask, digit_w=_dw(aux_h))
                         used_texts.add(_tt)
@@ -2456,7 +2480,7 @@ def _render_once(value, rng, profile, pid, inverted, scene="panel", trait=None,
                          alts=cands[1:])
         if maybe(_up, "unit"):
             r = placer.rects[-1]
-            _lcd_text(img, r[0], r[1], ut, uh, ink_small, "unit",
+            _draw_text(img, r[0], r[1], ut, uh, ink_small, "unit",
                       heights=text_heights, thick=aux_t, slant=aux_slant,
                   digit_mask=_dmask, digit_w=_dw(aux_h))
             used_texts.add(ut)
@@ -2469,7 +2493,7 @@ def _render_once(value, rng, profile, pid, inverted, scene="panel", trait=None,
                         aux_h + 2, "meal",
                         alts=((px1 - 2 - tw, band_bot - aux_h),)), "meal"):
             r = placer.rects[-1]
-            _lcd_text(img, r[0], r[1], mt, aux_h, ink_small, "meal",
+            _draw_text(img, r[0], r[1], mt, aux_h, ink_small, "meal",
                       heights=text_heights, thick=aux_t, slant=aux_slant,
                   digit_mask=_dmask, digit_w=_dw(aux_h))
             used_texts.add(mt)
@@ -2510,14 +2534,14 @@ def _render_once(value, rng, profile, pid, inverted, scene="panel", trait=None,
                 cv2.rectangle(img, (r[0] - 2, r[1]),
                               (r[0] + seg_text_width("M", mh, aux_slant) + 2,
                                r[3]), ink_small, 1)
-                _lcd_text(img, r[0], r[1], "M", mh, ink_small, "mem",
+                _draw_text(img, r[0], r[1], "M", mh, ink_small, "mem",
                           heights=text_heights, thick=aux_t, slant=aux_slant,
                   digit_mask=_dmask, digit_w=_dw(aux_h))
                 used_texts |= _MEM_VARIANTS
             else:
                 t = {"mem": "mem", "memory": "memory", "M": "M"}.get(
                     mk["kind"], "M")
-                _lcd_text(img, r[0], r[1], t, mh, ink_small, "mem",
+                _draw_text(img, r[0], r[1], t, mh, ink_small, "mem",
                           heights=text_heights, thick=aux_t, slant=aux_slant,
                   digit_mask=_dmask, digit_w=_dw(aux_h))
                 used_texts |= _MEM_VARIANTS
@@ -2565,7 +2589,7 @@ def _render_once(value, rng, profile, pid, inverted, scene="panel", trait=None,
                          "glulabel", alts=((x0, band_bot + 4),))
         if maybe(_gp, "glulabel"):
             r = placer.rects[-1]
-            _lcd_text(img, r[0], r[1], "GLU", aux_h, ink_small, "glulabel",
+            _draw_text(img, r[0], r[1], "GLU", aux_h, ink_small, "glulabel",
                       heights=text_heights, thick=aux_t, slant=aux_slant,
                   digit_mask=_dmask, digit_w=_dw(aux_h))
             used_texts.add("GLU")
@@ -2729,7 +2753,7 @@ def _render_once(value, rng, profile, pid, inverted, scene="panel", trait=None,
             if _dotp:
                 dot_text(img, r[0], r[1], txt, glyph, ink_small)
             else:
-                _lcd_text(img, r[0], r[1], txt, aux_h, ink_small,
+                _draw_text(img, r[0], r[1], txt, aux_h, ink_small,
                           "dotrow_above", heights=text_heights, thick=aux_t, slant=aux_slant,
                   digit_mask=_dmask, digit_w=_dw(aux_h))
             used_texts.add(txt)
@@ -2791,13 +2815,13 @@ def _render_once(value, rng, profile, pid, inverted, scene="panel", trait=None,
                         continue
                     # 윗선/밑선 — 작은 조각을 어디에 붙일지는 기기의 성질이다.
                     _y2 = r[1] if _amv == "top" else r[1] + aux_h - _h2
-                    _lcd_text(img, _cx, _y2, _txt2, _h2, ink_small,
+                    _draw_text(img, _cx, _y2, _txt2, _h2, ink_small,
                               "dotrow_below", heights=text_heights,
                               thick=_auxt(_h2), slant=aux_slant,
                               digit_mask=_dmask, digit_w=_dw(_h2))
                     _cx += seg_text_width(_txt2, _h2, aux_slant, _dw(_h2))
             else:
-                _lcd_text(img, r[0], r[1], txt, aux_h, ink_small,
+                _draw_text(img, r[0], r[1], txt, aux_h, ink_small,
                           "dotrow_below", heights=text_heights, thick=aux_t, slant=aux_slant,
                   digit_mask=_dmask, digit_w=_dw(aux_h))
             used_texts.add(txt)
@@ -2921,7 +2945,7 @@ def _render_once(value, rng, profile, pid, inverted, scene="panel", trait=None,
                     continue
                 _rr = placer.rects[-1]
                 # 밑선을 맞춘다 — 작은 am/pm 이 위로 뜨지 않게.
-                _lcd_text(img, _rr[0], _base - _hgt, _txt, _hgt, ink_small,
+                _draw_text(img, _rr[0], _base - _hgt, _txt, _hgt, ink_small,
                           _nm, heights=text_heights, thick=_auxt(_hgt),
                           slant=aux_slant, digit_mask=_dmask,
                           digit_w=_dw(_hgt))
@@ -2963,13 +2987,13 @@ def _render_once(value, rng, profile, pid, inverted, scene="panel", trait=None,
                 for _txt, _h in _parts:
                     if not _txt:
                         continue
-                    _lcd_text(img, _cx, _base - _h, _txt, _h, ink_small, "time",
+                    _draw_text(img, _cx, _base - _h, _txt, _h, ink_small, "time",
                               heights=text_heights, thick=_auxt(_h),
                               slant=aux_slant, digit_mask=_dmask,
                               digit_w=_dw(_h))
                     _cx += seg_text_width(_txt, _h, aux_slant, _dw(_h))
             else:
-                _lcd_text(img, r[0], r[1], hh, aux_h, ink_small, "time",
+                _draw_text(img, r[0], r[1], hh, aux_h, ink_small, "time",
                           heights=text_heights, thick=aux_t, slant=aux_slant,
                           digit_mask=_dmask, digit_w=_dw(aux_h))
 
@@ -2982,10 +3006,10 @@ def _render_once(value, rng, profile, pid, inverted, scene="panel", trait=None,
         if maybe(_place(_ax0, _below_y(_ax0, tw), tw, aux_h + 2, "avgrow"),
                  "avgrow"):
             r = placer.rects[-1]
-            w1 = _lcd_text(img, r[0], r[1], txt, aux_h, ink_small, "avgrow",
+            w1 = _draw_text(img, r[0], r[1], txt, aux_h, ink_small, "avgrow",
                            heights=text_heights, thick=aux_t, slant=aux_slant,
                   digit_mask=_dmask, digit_w=_dw(aux_h))
-            _lcd_text(img, r[0] + w1 + max(2, aux_h // 3), r[1], num, aux_h,
+            _draw_text(img, r[0] + w1 + max(2, aux_h // 3), r[1], num, aux_h,
                       ink_small, "avgrow", heights=text_heights, thick=aux_t, slant=aux_slant,
                   digit_mask=_dmask, digit_w=_dw(aux_h))
             used_texts.add(txt)
@@ -2999,7 +3023,7 @@ def _render_once(value, rng, profile, pid, inverted, scene="panel", trait=None,
         if maybe(_place(_dx0, _below_y(_dx0, tw), tw, aux_h + 2, "daterow"),
                  "daterow"):
             r = placer.rects[-1]
-            _lcd_text(img, r[0], r[1], txt, aux_h, ink_small, "daterow",
+            _draw_text(img, r[0], r[1], txt, aux_h, ink_small, "daterow",
                       heights=text_heights, thick=aux_t, slant=aux_slant,
                   digit_mask=_dmask, digit_w=_dw(aux_h))
             used_texts.add(txt)
@@ -3096,7 +3120,7 @@ def _render_once(value, rng, profile, pid, inverted, scene="panel", trait=None,
     img = np.clip(img.astype(np.float32) * (1.0 - _orng.uniform(0.08, 0.22) * d2),
                   0, 255).astype(np.uint8)
     if _orng.random() < 0.35:
-        img = add_local_shadow(img, rng)
+        img = add_local_shadow(img, _effect_rng)
     # 밴드 직격 그림자(GEN2 2026-10-04) — 난수 소비는 기존 블록 뒤에 이어
     # 붙인다. quad 는 이 시점의 패널 좌표 밴드 사각형(워프는 이후)이므로
     # 그림자도 밴드와 함께 워프된다. 저조도 행은 묶음으로 확률이 오른다.
@@ -3121,8 +3145,8 @@ def _render_once(value, rng, profile, pid, inverted, scene="panel", trait=None,
             if _cv:
                 _w, _h, _px, _py = [float(v) for v in _cv.split(",")]
             else:
-                _w, _h = rng.uniform(0.25, 1.0), rng.uniform(0.35, 1.0)
-                _px, _py = rng.uniform(-0.55, 0.55), rng.uniform(-0.35, 0.35)
+                _w, _h = _effect_rng.uniform(0.25, 1.0), _effect_rng.uniform(0.35, 1.0)
+                _px, _py = _effect_rng.uniform(-0.55, 0.55), _effect_rng.uniform(-0.35, 0.35)
             _bw, _gh = float(px1 - px0), float(py1 - py0)
             _cx, _cy = (px0 + px1) / 2.0, (py0 + py1) / 2.0
             _hx = _w * _bw / 2.0
@@ -3131,7 +3155,7 @@ def _render_once(value, rng, profile, pid, inverted, scene="panel", trait=None,
                         xe=int(min(px1, _cx + _px * _bw + _hx)),
                         y0=int(max(py0, _cy + _py * _gh - _hy)),
                         y1=int(min(py1, _cy + _py * _gh + _hy)))
-        img = add_band_shadow(img, rng, (float(quad[0][0]), float(quad[0][1]),
+        img = add_band_shadow(img, _effect_rng, (float(quad[0][0]), float(quad[0][1]),
                                          float(quad[2][0]), float(quad[2][1])),
                               ink=(ink_digit if inverted else None),
                               gaps=_gaps, cover=_cov)
@@ -3140,7 +3164,7 @@ def _render_once(value, rng, profile, pid, inverted, scene="panel", trait=None,
     # 긴 사각형 그림자 레이어(2026-10-09 사람: "레이어로 긴 사각형을 LCD 위에
     # 랜덤 투영") — 손가락·이물 캐스트 그림자. 강제 노브 SYNTH_FORCE_STREAK.
     if __import__("os").environ.get("SYNTH_FORCE_STREAK") or _orng.random() < SHADOW_STREAK_P:
-        img = add_shadow_streak(img, rng, (float(quad[0][0]), float(quad[0][1]),
+        img = add_shadow_streak(img, _effect_rng, (float(quad[0][0]), float(quad[0][1]),
                                            float(quad[2][0]), float(quad[2][1])),
                                 ink=(ink_digit if inverted else None))
         _band_shadow[0] = 1
@@ -3148,7 +3172,7 @@ def _render_once(value, rng, profile, pid, inverted, scene="panel", trait=None,
     # 밴드 직격 반사광(GEN2 2026-10-05) — 난수 소비는 그림자 블록 뒤에
     # 이어 붙인다. 저조도와 묶지 않는다(반사는 밝은 곳에서도 생긴다).
     if _orng.random() < BAND_REFLECT_P:
-        img = add_band_reflection(img, rng,
+        img = add_band_reflection(img, _effect_rng,
                                   (float(quad[0][0]), float(quad[0][1]),
                                    float(quad[2][0]), float(quad[2][1])))
         _band_reflect[0] = 1
@@ -3172,7 +3196,8 @@ def _render_once(value, rng, profile, pid, inverted, scene="panel", trait=None,
             continue
         gc_y = int(np.clip(ys.mean(), 0, H - 1))
         gc_x = int(np.clip(xs.mean(), 0, W - 1))
-        glare = min(255, int(img[gc_y, gc_x]) + _orng.uniform(40, 90))
+        glare_base = body_col if options.get("isolated_optics") else int(img[gc_y, gc_x])
+        glare = min(255, glare_base + _orng.uniform(40, 90))
         msk = msk * alpha
         img = np.clip(img.astype(np.float32) * (1 - msk) + glare * msk,
                       0, 255).astype(np.uint8)
@@ -3209,6 +3234,7 @@ def _render_once(value, rng, profile, pid, inverted, scene="panel", trait=None,
         img, body_mask, glyph_plane, (ox, oy) = compose(
             img, body_mask, glyph_plane, _srng, body_col, bg_col)
         quad = quad + np.float32([ox, oy])
+        code_boxes = [[r[0]+ox, r[1]+oy, r[2]+ox, r[3]+oy] for r in code_boxes]
         px0, px1, py0, py1 = px0+ox, px1+ox, py0+oy, py1+oy
         placer.rects = [(r[0]+ox, r[1]+oy, r[2]+ox, r[3]+oy, *r[4:])
                         for r in placer.rects]
@@ -3223,6 +3249,7 @@ def _render_once(value, rng, profile, pid, inverted, scene="panel", trait=None,
         body_mask = cv2.resize(body_mask, (nw, nh), interpolation=cv2.INTER_AREA)
         glyph_plane = cv2.resize(glyph_plane, (nw, nh), interpolation=cv2.INTER_NEAREST)
         quad *= np.float32([sx, sy])
+        code_boxes = [[r[0]*sx, r[1]*sy, r[2]*sx, r[3]*sy] for r in code_boxes]
         px0, px1, py0, py1 = px0*sx, px1*sx, py0*sy, py1*sy
         placer.rects = [(r[0]*sx, r[1]*sy, r[2]*sx, r[3]*sy, *r[4:])
                         for r in placer.rects]
@@ -3251,7 +3278,7 @@ def _render_once(value, rng, profile, pid, inverted, scene="panel", trait=None,
     # yaw pitch roll 돌릴 필요 없다") — 코드 화면은 사용자가 의도적으로
     # 확인하러 찍는 것이므로 구도가 반듯하다. CODE 라벨·숫자가 읽혀야
     # 학습이 성립하는데 극단 회전은 그 자체를 파괴한다.
-    _pose_scale = 0.4 if screen_mode == "code" else 1.0
+    _pose_scale = options.get("pose_scale", 0.4 if screen_mode == "code" else 1.0)
     cam_yaw = _orng.uniform(-CAM_YAW_MAX * _pose_scale,
                              CAM_YAW_MAX * _pose_scale)
     cam_pitch = _orng.uniform(-CAM_PITCH_MAX * _pose_scale,
@@ -3265,10 +3292,13 @@ def _render_once(value, rng, profile, pid, inverted, scene="panel", trait=None,
                    min(CAM_ROLL_MAX * _pose_scale,
                        _orng.gauss(0.0, CAM_ROLL_MAX * _pose_scale / 2.0)))
     cam_fk = _orng.uniform(1.6, 3.2)        # 초점거리 / 긴 변 (폰 렌즈 대역)
-    cam_zoom = _orng.uniform(*CAM_ZOOM_RANGE)   # 이 장의 촬영 배율(1.0=꽉 참)
+    _zoom_range = options.get("zoom_range", CAM_ZOOM_RANGE)
+    cam_zoom = _orng.uniform(*_zoom_range)   # 이 장의 촬영 배율(1.0=꽉 참)
     # 잘림 구도(GEN2 2026-10-05) — 두 값은 항상 뽑는다(난수 소비 개수는
     # 코드 경로와 무관하게 일정). 쓰는가만 clip_shot 이 정한다.
     clip_shot = _orng.random() < BAND_CLIP_P
+    if not options.get("allow_clip_shot", True):
+        clip_shot = False
     clip_over = _orng.uniform(1.02, 1.30)       # 유리 프레임 접촉 배율에서의 초과
     # 화면 내 위치는 **별도 흐름**에서 뽑는다. _orng 소비를 늘리면 같은 씨앗의
     # 구판 코퍼스와 기기·자세·값이 전부 어긋나 '한 축만 바꾼 비교'가 깨진다
@@ -3443,8 +3473,9 @@ def _render_once(value, rng, profile, pid, inverted, scene="panel", trait=None,
         # 그 값으로 굽고야 알았다).
         _bq = _warp_pts(quad0, Mk, Mr) if Mk is not None else quad0
         _brel = _area([np.asarray(_p, np.float64) for _p in _bq]) / (W * H)
-        if _brel < MIN_BAND_FRAC:
-            _z = float(np.sqrt(MIN_BAND_FRAC / _brel)) * 1.03
+        _minimum_band = options.get("min_band_frac", MIN_BAND_FRAC)
+        if _brel < _minimum_band:
+            _z = float(np.sqrt(_minimum_band / _brel)) * 1.03
             _zg = _z_touch(_warp_pts(_glass0, Mk, Mr) if Mk is not None
                            else _glass0)
             if _zg is not None:
@@ -3547,6 +3578,13 @@ def _render_once(value, rng, profile, pid, inverted, scene="panel", trait=None,
         _cw = _c[0] if Mk is None else cv2.perspectiveTransform(_c, Mk)[0]
         digit_box = [float(_cw[:, 0].min()), float(_cw[:, 1].min()),
                      float(_cw[:, 0].max()), float(_cw[:, 1].max())]
+    context = []
+    for r in code_boxes:
+        cq = _warp_pts(np.float32([[r[0], r[1]], [r[2], r[1]],
+                                  [r[2], r[3]], [r[0], r[3]]]), Mk, Mr)
+        context.append(dict(box=[float(cq[:, 0].min()), float(cq[:, 1].min()),
+                                 float(cq[:, 0].max()), float(cq[:, 1].max())],
+                            visible_fraction=float(visible_frac(cq, W, H))))
     return dict(panel=img, quad=np.asarray(quad, np.float32), label=label,
                 digit_box=digit_box,
                 # 거절 학습 변형 파생물(2026-11-15) — DISTRACT_LAYER 를 켠
@@ -3577,9 +3615,12 @@ def _render_once(value, rng, profile, pid, inverted, scene="panel", trait=None,
                 # Runtime diagnostics only; never exported as training geometry.
                 glass_rect_panel=[float(px0), float(py0), float(px1), float(py1)],
                 camera_diagnostic=dict(requested_zoom=float(cam_zoom),
-                                       configured_zoom_range=list(CAM_ZOOM_RANGE),
+                                       configured_zoom_range=list(_zoom_range),
                                        roll_max=CAM_ROLL_MAX, lowc_grain=LOWC_GRAIN,
-                                       wrinkle_glare_p=WRINKLE_GLARE_P),
+                                       wrinkle_glare_p=WRINKLE_GLARE_P,
+                                       **({"render_options": options} if render_options is not None else {})),
+                code_context=dict(drawn=bool(context), image_coordinate_boxes=context,
+                                  legibility="unknown", evidence="render geometry only; final pixels require review"),
                 dropped=dropped, wh=W / H, W=W, H=H,
                 c_deg=c_deg,
                 profile=pid, inverted=bool(inverted), scene=scene_kind,
@@ -3977,6 +4018,8 @@ def _write_diagnostic(out, name, sample, seed, applied_degrade=None):
             glyph_plane_check=sample["glyph_plane_check"],
             gpc_stage="post_camera_before_lowc_grain_and_external_degrade",
             camera_requested=sample["camera_diagnostic"])
+        if sample.get("code_context", {}).get("drawn"):
+            rec["code_context"] = sample["code_context"]
     with (out / "diagnostics.jsonl").open("a", encoding="utf-8") as f:
         f.write(json.dumps(rec, ensure_ascii=False, allow_nan=False) + "\n")
 
@@ -4134,11 +4177,46 @@ def generate(count, seed0, out_dir, with_reader=False, bg="flat", scene="panel",
     return viol_total
 
 
+def _write_targets_v2(out, name, kind, sample, seed):
+    """Research sidecar, never a reinterpretation of legacy label/has_band.
+
+    A renderer's intended value and geometry are not a final-crop readability
+    certificate. A downstream reviewed crop may supply numeric/blank evidence;
+    until then no invisible full value or context-only CODE blank is taught.
+    """
+    out = Path(out)
+    path = out / "images" / f"{name}.png"
+    image = cv2.imread(str(path), cv2.IMREAD_GRAYSCALE)
+    image_hash = hashlib.sha256(path.read_bytes()).hexdigest()
+    content = {"pos": "glucose", "far": "glucose", "code": "code",
+               "off": "off_lcd", "neg": "no_device"}[kind]
+    box = None
+    if sample is not None and kind in ("pos", "far", "code"):
+        q = np.asarray(sample["quad"])
+        box = [float(q[:, 0].min()), float(q[:, 1].min()),
+               float(q[:, 0].max()), float(q[:, 1].max())]
+    rec = dict(id=name, target_schema_version=2, image_sha256=image_hash,
+               w=int(image.shape[1]), h=int(image.shape[0]), seed=seed,
+               content_kind=content, digit_band_present=False if kind in ("off", "neg") else None,
+               detector_target="negative" if kind in ("off", "neg") else "ignore",
+               box=box, reader_target_kind="ignore", reader_label=None,
+               legibility="unknown", crop_state="not_selected",
+               target_evidence=dict(method="renderer_plan_and_final_png_binding",
+                   reason="final_reader_crop_not_selected_or_visually_verified",
+                   image_sha256=image_hash, crop_sha256=None, crop_state="not_selected",
+                   model_prediction_is_ground_truth=False,
+                   intended_numeric_value=None if sample is None else sample["label"]))
+    if sample is not None and kind == "code":
+        rec["code_context"] = sample.get("code_context")
+    with (out / "targets_v2.jsonl").open("a", encoding="utf-8") as f:
+        f.write(json.dumps(rec, ensure_ascii=False, allow_nan=False) + "\n")
+
+
 def generate_scene_groups(count, seed0, out_dir, scene="device",
                           families=DISTRACTOR_FAMILIES, plain_p=0.10,
                           degrade_spec=None, sheet_n=8, roll_max=None,
                           lowc_grain=False, wrinkle_glare_p=0.0, code_p=0.0,
-                          far_p=0.0, zoom_min=None):
+                          far_p=0.0, zoom_min=None, target_mode="legacy"):
     """거절 학습용 장면 그룹 굽기(2026-11-15) — 설계 §1 표 3행.
 
     장면 그룹 하나 = 배경·방해물 배치·촬영 계획을 **한 번** 뽑아 세 변형이
@@ -4151,6 +4229,13 @@ def generate_scene_groups(count, seed0, out_dir, scene="device",
     has_band·(음성 사유 neg_reason) 를 남긴다. 양성의 label·box 는 기존
     스키마 그대로, 음성은 label=null·box=null(설계 §1 표 5행).
     """
+    out = Path(out_dir)
+    if target_mode not in ("legacy", "experimental_v2"):
+        raise ValueError(f"unknown target_mode: {target_mode}")
+    if out.exists() and any(out.iterdir()):
+        raise FileExistsError(f"scene-group output is not empty; preserve it and use a new directory: {out}")
+    paired_options = (dict(shared_numeric_layout=True, pose_scale=1.0,
+                           isolated_optics=True) if target_mode == "experimental_v2" else None)
     global PROCEDURAL_BG, DISTRACT_LAYER, DISTRACT_FAMILY, CAM_ROLL_MAX
     global LOWC_GRAIN, WRINKLE_GLARE_P, CAM_ZOOM_RANGE
     _saved = (CAM_ROLL_MAX, LOWC_GRAIN, WRINKLE_GLARE_P, CAM_ZOOM_RANGE)
@@ -4164,7 +4249,6 @@ def generate_scene_groups(count, seed0, out_dir, scene="device",
     # 프레임의 기기가 작아지는 것(0.40~1.0), 읽기 가능성은 유지된다.
     if zoom_min is not None:
         CAM_ZOOM_RANGE = (float(zoom_min), CAM_ZOOM_RANGE[1])
-    out = Path(out_dir)
     (out / "images").mkdir(parents=True, exist_ok=True)
     grng = random.Random(f"{seed0}:plan")     # 계열·대조군 선택만(장면 내용 아님)
     mf = open(out / "manifest.jsonl", "a", encoding="utf-8")
@@ -4179,14 +4263,15 @@ def generate_scene_groups(count, seed0, out_dir, scene="device",
             PROCEDURAL_BG = True        # 음성 프레임은 배경이 곧 장면이다
             DISTRACT_LAYER = True
             DISTRACT_FAMILY = fam
-            s = render_panel(sample_value(rng_i), rng_i, scene=scene)
+            s = render_panel(sample_value(rng_i), rng_i, scene=scene,
+                             render_options=paired_options)
             # 꺼짐 변형 — 같은 시드로 **다시 렌더**하되 숫자 글리프만 건너뛴다
             # (리뷰 상-1: 완성본 지우기가 아니라 '그리기 전에 건너뛰기').
             # 값 추출과 렌더가 같은 스트림을 순서대로 소비한다 — 정상 변형과
             # 난수 흐름이 완전히 같아 몸체·보조 표기·반사·그림자가 동일하다.
             rng_o = random.Random(seed_i)
             s_off = render_panel(sample_value(rng_o), rng_o, scene=scene,
-                                 skip_digits=True)
+                                 skip_digits=True, render_options=paired_options)
             variants = [("pos", s["panel"]), ("off", s_off["panel"])]
             variant_samples = {"pos": s, "off": s_off}
             if code_p > 0 and grng.random() < code_p:
@@ -4195,13 +4280,23 @@ def generate_scene_groups(count, seed0, out_dir, scene="device",
                 # 70% 601~999(상한 초과) + 30% 1~9(하한 미만). 값 검증이
                 # 백업 방어선이다(1층=검출기 거절, 2층=값 검증, 3층=사람 확인).
                 rng_c = random.Random(seed_i)
-                _cr = random.Random(f"{seed_i}:code")
-                if _cr.random() < 0.7:
-                    code_val = _cr.randint(601, 999)
+                if target_mode == "experimental_v2":
+                    # Consume the same numeric draw before profile/pose selection.
+                    # Equal value and width remove out-of-range/zero-pad shortcuts.
+                    code_val = sample_value(rng_c)
                 else:
-                    code_val = _cr.randint(1, 9)
+                    _cr = random.Random(f"{seed_i}:code")
+                    code_val = _cr.randint(601, 999) if _cr.random() < 0.7 else _cr.randint(1, 9)
                 s_code = render_panel(code_val, rng_c, scene=scene,
-                                      screen_mode="code")
+                                      screen_mode="code", render_options=paired_options)
+                if target_mode == "experimental_v2":
+                    assert s_code["panel"].shape == s["panel"].shape
+                    np.testing.assert_array_equal(s_code["glass_quad"], s["glass_quad"])
+                    # Only LCD content is counterfactual. Reuse the exact already
+                    # rendered body/background before any common external film.
+                    lcd = np.zeros_like(s["panel"])
+                    cv2.fillConvexPoly(lcd, np.rint(s["glass_quad"]).astype(np.int32), 255)
+                    s_code["panel"][lcd == 0] = s["panel"][lcd == 0]
                 variants.append(("code", s_code["panel"]))
                 variant_samples["code"] = s_code
             if s.get("neg_frame") is not None:
@@ -4210,11 +4305,19 @@ def generate_scene_groups(count, seed0, out_dir, scene="device",
             # 읽는' 사진을 만든다(사람 지시 2026-11-17). 정상 혈당 표시가
             # 있지만 거리가 멀어 숫자가 수 픽셀밖에 안 되는 상태.
             if far_p > 0 and grng.random() < far_p:
-                _saved_zoom = CAM_ZOOM_RANGE
-                CAM_ZOOM_RANGE = (0.20, 0.35)
                 rng_f = random.Random(seed_i)
-                s_far = render_panel(sample_value(rng_f), rng_f, scene=scene)
-                CAM_ZOOM_RANGE = _saved_zoom
+                if target_mode == "experimental_v2":
+                    far_options = {**paired_options, "zoom_range": (0.20, 0.35),
+                                   "allow_clip_shot": False, "min_band_frac": 0.0}
+                    s_far = render_panel(sample_value(rng_f), rng_f, scene=scene,
+                                         render_options=far_options)
+                else:
+                    _saved_zoom = CAM_ZOOM_RANGE
+                    try:
+                        CAM_ZOOM_RANGE = (0.20, 0.35)
+                        s_far = render_panel(sample_value(rng_f), rng_f, scene=scene)
+                    finally:
+                        CAM_ZOOM_RANGE = _saved_zoom
                 variants.append(("far", s_far["panel"]))
                 variant_samples["far"] = s_far
             # ── 자가검사 — generate() 가 장마다 돌리는 것과 같은 자(리뷰 중-5)
@@ -4245,6 +4348,9 @@ def generate_scene_groups(count, seed0, out_dir, scene="device",
                 cv2.imwrite(str(out / "images" / f"{gid}_{kind}.png"), im)
                 _write_diagnostic(out, f"{gid}_{kind}", variant_samples.get(kind),
                                   seed_i, applied_degrade.get(kind))
+                if target_mode == "experimental_v2":
+                    _write_targets_v2(out, f"{gid}_{kind}", kind,
+                                      variant_samples.get(kind), seed_i)
             rec_pos = dict(
                 id=f"{gid}_pos", scene_group_id=gid, scene_kind="positive",
                 has_band=1, distractor_family=fam, seed=seed_i,
@@ -4271,7 +4377,9 @@ def generate_scene_groups(count, seed0, out_dir, scene="device",
                 mf.write(json.dumps(dict(
                     id=f"{gid}_{kind}", scene_group_id=gid, scene_kind="negative",
                     has_band=0, distractor_family=fam, seed=seed_i,
-                    neg_reason=reason, w=s["W"], h=s["H"],
+                    neg_reason=reason,
+                    w=int(next(im for k, im in variants if k == kind).shape[1]),
+                    h=int(next(im for k, im in variants if k == kind).shape[0]),
                     label=None, box=None), ensure_ascii=False) + "\n")
                 if kind == "neg":
                     n_neg += 1

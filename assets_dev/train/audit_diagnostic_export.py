@@ -61,7 +61,17 @@ def main():
                     module.generate_scene_groups(3, 20261121, dest, code_p=1, far_p=1,
                                                  degrade_spec={"blur": (.1, .3)}, sheet_n=0)
         a, b = out/f"{mode}_old", out/f"{mode}_new"
-        assert read_rows(a/"manifest.jsonl") == read_rows(b/"manifest.jsonl")
+        old_rows, new_rows = read_rows(a/"manifest.jsonl"), read_rows(b/"manifest.jsonl")
+        assert len(old_rows) == len(new_rows)
+        dimension_corrections = []
+        for previous, current in zip(old_rows, new_rows):
+            expected = dict(previous)
+            if previous["id"].endswith("_code"):
+                actual = cv2.imread(str(b/"images"/(current["id"]+".png")), cv2.IMREAD_GRAYSCALE)
+                expected.update(w=actual.shape[1], h=actual.shape[0])
+                if previous != expected:
+                    dimension_corrections.append(current["id"])
+            assert expected == current, current["id"]
         files = sorted((a/"images").glob("*.png"))
         for path in files:
             assert path.read_bytes() == (b/"images"/path.name).read_bytes(), path.name
@@ -74,7 +84,10 @@ def main():
         failures, _ = check(merged, coverage=coverage)
         structure = validate_corpus(b)
         # A layout failure is a finding; never loosen checks to make it PASS.
-        report["corpora"][mode] = dict(images=len(files), manifest_equal=True,
+        report["corpora"][mode] = dict(images=len(files),
+            manifest_equal=old_rows == new_rows,
+            permitted_metadata_corrections=dimension_corrections,
+            metadata_equal_except_actual_code_dimensions=True,
             png_bytes_equal=True, diagnostic_rows=len(diag), structure_pass=structure["pass"],
             structure_errors=structure["errors"],
             layout_failures={k:v for k,v in failures.items() if v}, coverage=dict(coverage))
