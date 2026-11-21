@@ -33,6 +33,7 @@ from collections import defaultdict
 from pathlib import Path
 
 import numpy as np
+from synth_integrity import validate_rows, validate_corpus, merge_diagnostics
 
 BAND_EL = "band"
 # 밴드 줄에 있어도 숫자가 아닌 것 — 밴드 쿼드에 들어오면 안 된다.
@@ -82,33 +83,41 @@ def _cell(glass, r, n):
     return j * n + i
 
 
-def check(rows, verbose=False):
+def check(rows, verbose=False, coverage=None):
     fail = defaultdict(list)
     slots = defaultdict(lambda: defaultdict(set))   # profile -> element -> cells
     centers = defaultdict(lambda: defaultdict(list))  # 같은 키 -> 정규화 중심
     empty_frac = defaultdict(list)
+    coverage = coverage if coverage is not None else defaultdict(int)
+    structure_errors, _ = validate_rows(rows)
+    fail["0 manifest-structure"].extend(structure_errors)
 
     for r in rows:
         rid = r["id"]
-        # rects 는 워프 전 패널 좌표다. 같은 좌표계인 quad_panel 로 비교한다 —
-        # 워프 후 quad 와 섞으면 기울어진 장에서 허위 위반이 난다.
-        quad = _rect_of(r.get("quad_panel") or r["quad"])
-        # 유리도 워프 전 좌표가 필요하다. glass_quad 는 워프 후라 못 쓴다 —
-        # 대신 패널 좌표의 유리 사각형을 manifest 에 넣기 전까지는 캔버스로
-        # 대신한다(캔버스 밖으로 나간 요소만 잡는다. 유리 밖 검사는 약해진다).
-        glass = (0.0, 0.0, float(r["w"] - 1), float(r["h"] - 1))
+        # Only compare named pre-camera diagnostic coordinates. Final-image
+        # box/quad/w/h are not substitutes. Missing sidecar coverage is SKIP.
+        frames = r.get("coordinate_frames", {})
+        same_frame = frames.get("rects") == frames.get("quad_panel") == "panel_pre_camera"
+        quad = (_rect_of(r["quad_panel"])
+                if same_frame and r.get("quad_panel") else None)
+        glass = (r.get("glass_rect_panel")
+                 if frames.get("glass_rect_panel") == "panel_pre_camera"
+                 and frames.get("rects") == "panel_pre_camera" else None)
         rects = r.get("rects") or []
+        coverage["rect_overlap_checked" if rects else "rect_overlap_skipped"] += 1
         band = [x for x in rects if x[4] == BAND_EL]
 
         # 1 밴드가 슬롯 필드를 담는가 — manifest 의 band rect 는 '보이는 숫자'
         #   라 빈 앞칸을 뺀 것이다. 그래서 담김만 본다(왼쪽 여유는 정상).
-        for b in band:
+        coverage["rows"] += 1
+        coverage["band_layout_checked" if quad is not None else "band_layout_skipped"] += 1
+        for b in band if quad is not None else []:
             if not _contains(quad, b[:4]):
                 fail["1 band-contains-slots"].append(rid)
                 break
 
         # 2 밴드 안에 숫자 아닌 것이 없는가
-        for x in rects:
+        for x in rects if quad is not None else []:
             if x[4] in NON_DIGIT and _center_in(quad, x[:4]):
                 fail["2 band-digits-only"].append(f"{rid}:{x[4]}")
 
@@ -120,7 +129,9 @@ def check(rows, verbose=False):
                         f"{rid}:{rects[i][4]}x{rects[j][4]}")
 
         if glass is None:
+            coverage["glass_layout_skipped"] += 1
             continue
+        coverage["glass_layout_checked"] += 1
 
         # 4 유리 안에 있는가
         for x in rects:
@@ -132,10 +143,12 @@ def check(rows, verbose=False):
         # y=0.6615 로 경계 0.6667 바로 아래라 61장 중 13장이 선을 넘었다.
         # 실제 퍼짐은 캔버스 높이의 2.6% 였다). 칸은 '어디쯤인가'를 보여 주고,
         # 판정은 퍼짐으로 한다.
-        for x in rects:
-            slots[r["profile"]][x[4]].add(_cell(glass, x[:4], GRID))
+        pid = r.get("profile")
+        coverage["slot_profile_checked" if isinstance(pid, str) else "slot_profile_skipped"] += 1
+        for x in rects if isinstance(pid, str) else []:
+            slots[pid][x[4]].add(_cell(glass, x[:4], GRID))
             gx0, gy0, gx1, gy1 = glass
-            centers[r["profile"]][x[4]].append(
+            centers[pid][x[4]].append(
                 (((x[0] + x[2]) / 2 - gx0) / max(gx1 - gx0, 1e-6),
                  ((x[1] + x[3]) / 2 - gy0) / max(gy1 - gy0, 1e-6)))
 
@@ -152,7 +165,7 @@ def check(rows, verbose=False):
             for j in range(j0, j1 + 1):
                 for i in range(i0, i1 + 1):
                     touched.add(j * FILL_GRID + i)
-        empty_frac[r["profile"]].append(
+        empty_frac[pid or "<unidentified>"].append(
             1.0 - len(touched) / float(FILL_GRID * FILL_GRID))
 
     # 5 집계: 한 요소가 두 칸 이상에 나타나면 자리가 흔들린 것
@@ -184,22 +197,33 @@ def main():
     ap.add_argument("corpus")
     ap.add_argument("--verbose", action="store_true")
     ap.add_argument("--json", default=None, help="결과를 기준선으로 저장")
+    ap.add_argument("--diagnostics", default=None,
+                    help="explicit diagnostic sidecar; never a training input")
     args = ap.parse_args()
 
     d = Path(args.corpus)
     rows = [json.loads(l) for l in
             (d / "manifest.jsonl").read_text(encoding="utf-8").splitlines() if l.strip()]
-    fail, empty = check(rows, args.verbose)
+    if args.diagnostics:
+        rows = merge_diagnostics(d, rows, args.diagnostics)
+    coverage = defaultdict(int)
+    fail, empty = check(rows, args.verbose, coverage)
+    report = validate_corpus(d)
+    fail["0 corpus-structure"].extend(report["errors"])
 
     print(f"{d.name}  n={len(rows)}")
     print("── 불변식 ─────────────────────────────────")
-    names = ["1 band-contains-slots", "2 band-digits-only", "3 no-overlap",
+    names = ["0 manifest-structure", "0 corpus-structure", "1 band-contains-slots", "2 band-digits-only", "3 no-overlap",
              "4 inside-glass", "5 slot-stable"]
     total = 0
     for k in names:
         v = fail.get(k, [])
         total += len(v)
-        mark = "OK " if not v else "FAIL"
+        unavailable = ((k.startswith(("1 ", "2 ")) and not coverage["band_layout_checked"])
+                       or (k.startswith("3 ") and not coverage["rect_overlap_checked"])
+                       or (k.startswith("4 ") and not coverage["glass_layout_checked"])
+                       or (k.startswith("5 ") and not coverage["slot_profile_checked"]))
+        mark = "FAIL" if v else "SKIP" if unavailable else "OK "
         print(f"  [{mark}] {k:<24} {len(v)}")
         if v and args.verbose:
             for s in v[:12]:
@@ -207,9 +231,13 @@ def main():
             if len(v) > 12:
                 print(f"           ... 외 {len(v) - 12}")
 
+    print(f"── coverage: {dict(coverage)} ──")
+    print(f"이미지 decode {report['images_decoded']}/{report['images_total']}; "
+          f"warnings={len(report['warnings'])}; legacy readability unreviewed")
+    print("SKIP counts are missing diagnostic coverage, not layout PASS")
     print("── 유리 빈 면 (요소가 닿지 않는 칸 비율, 6x6) ──")
     allv = [x for vs in empty.values() for x in vs]
-    print(f"  전체 median {np.median(allv):.3f}")
+    print(f"  전체 median {np.median(allv):.3f}" if allv else "  SKIP no same-frame glass diagnostics")
     for pid, vs in sorted(empty.items(), key=lambda kv: -np.median(kv[1])):
         print(f"    {pid:<24} {np.median(vs):.3f}")
 
@@ -217,7 +245,8 @@ def main():
         Path(args.json).write_text(json.dumps(
             {"corpus": d.name, "n": len(rows),
              "fail": {k: len(v) for k, v in fail.items()},
-             "empty_median": float(np.median(allv)),
+             "coverage": dict(coverage), "corpus_validation": report,
+             "empty_median": float(np.median(allv)) if allv else None,
              "empty_by_profile": {k: float(np.median(v))
                                   for k, v in empty.items()}},
             ensure_ascii=False, indent=1), encoding="utf-8")

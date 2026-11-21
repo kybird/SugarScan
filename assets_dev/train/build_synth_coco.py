@@ -448,95 +448,53 @@ def build_scene_group_set(name, count, seed, out_root, scene="device",
 
 
 def verify(out_root, names):
-    """구운 결과를 디스크에서 다시 잰다 — 빌드와 독립한 자.
-
-    세트 간 겹침은 파일명이 아니라 픽셀 해시로 본다. 파일명에 시드가 박혀
-    있어서 이름 비교는 시드가 달랐다는 사실만 되풀이하고, 장면이 정말 달라
-    졌는지는 말해 주지 않는다.
-    """
+    """Independently check stored images/manifest/COCO, not generator geometry."""
     import hashlib
+    from synth_integrity import validate_corpus
 
-    ok = True
-    hashes = {}
+    ok, hashes = True, {}
     for name in names:
-        d = out_root / name
-        ann = d / "annotations" / "instances_train2017.json"
-        j = json.loads(ann.read_text(encoding="utf-8"))
-        files = sorted(p.name for p in (d / "train2017").iterdir())
-        n_img, n_ann = len(j["images"]), len(j["annotations"])
+        directory = out_root / name
+        try:
+            report = validate_corpus(directory)
+        except (OSError, ValueError, TypeError, KeyError) as exc:
+            print(f"[{name}] FAIL corpus inspection: {exc}")
+            ok = False
+            continue
+        if not report["coco_checked"]:
+            report["errors"].append("missing annotations/instances_train2017.json")
+            report["pass"] = False
+        print(f"[{name}] rows={report['rows_checked']} "
+              f"images decoded={report['images_decoded']}/{report['images_total']}")
+        for message in report["errors"][:20]:
+            print(f"      FAIL {message}")
+        print(f"      {'OK' if report['pass'] else 'FAIL'} "
+              f"independent structural checks; warnings={len(report['warnings'])}")
+        print("      LIMIT legacy readability and crop evidence pixels are not certified")
+        ok &= report["pass"]
+        images = directory / "train2017"
+        hashes[name] = {hashlib.sha256(p.read_bytes()).hexdigest()
+                        for p in images.iterdir() if p.is_file()} if images.is_dir() else set()
 
-        # 장면 그룹 세트(음성 포함)는 명시적 양성1·음성0 검사로 바꾼다 —
-        # "이미지 수 == 상자 수"는 음성이 없던 시대의 검사다(설계 §1 표 5행).
-        mfp = d / "manifest.jsonl"
-        manifest = None
-        if mfp.exists():
-            manifest = {json.loads(l)["id"]: json.loads(l) for l in
-                        mfp.read_text(encoding="utf-8").splitlines() if l.strip()}
-        is_group = bool(manifest) and "has_band" in next(iter(manifest.values()))
-        checks = {
-            "annotations/instances_train2017.json 존재": ann.exists(),
-            "train2017/ 파일 수 = 이미지 수": len(files) == n_img,
-            "file_name 전부 실재": {i["file_name"] for i in j["images"]} == set(files),
-            "클래스 하나": len(j["categories"]) == 1,
-        }
-        if is_group:
-            from collections import Counter
-            per = Counter(a["image_id"] for a in j["annotations"])
-            imgs = {i["id"]: i for i in j["images"]}
-            want = {i: (1 if manifest[imgs[i]["file_name"][:-4]]["has_band"] else 0)
-                    for i in imgs}
-            checks["이미지별 상자: 양성 1개·음성 0개"] = all(
-                per.get(i, 0) == w for i, w in want.items())
-            checks["상자가 이미지 안"] = all(
-                a["bbox"][0] >= 0 and a["bbox"][1] >= 0
-                and a["bbox"][0] + a["bbox"][2] <= imgs[a["image_id"]]["width"]
-                and a["bbox"][1] + a["bbox"][3] <= imgs[a["image_id"]]["height"]
-                for a in j["annotations"])
-            # 매니페스트-스키마 교차검사(리뷰 2026-11-15 중-1): 구판 검사는
-            # 매니페스트가 쓴 has_band 를 정답표로 삼아 자기일관성만 봤다 —
-            # has_band=0 으로 조작한 양성이 PASS 했다. 라벨 무결성은 스키마로
-            # 잡고, '음성에 기기가 없다'는 내용 검사는 §6 채점기의 몫이다.
-            checks["양성 행 has_band=1·box·label 숫자"] = all(
-                r["has_band"] == 1 and r.get("box") and
-                str(r.get("label", "")).isdigit()
-                for r in manifest.values() if r["scene_kind"] == "positive")
-            checks["음성 행 has_band=0·box·label null"] = all(
-                r["has_band"] == 0 and r.get("box") is None
-                and r.get("label") is None and r.get("neg_reason")
-                for r in manifest.values() if r["scene_kind"] == "negative")
-            checks["그룹 완전성 pos+neg+off"] = all(
-                Counter(k.rsplit("_", 1)[1]
-                        for k in manifest if k.startswith(g + "_")) >=
-                Counter({"pos": 1, "neg": 1, "off": 1})
-                for g in {r["scene_group_id"] for r in manifest.values()})
-        else:
-            checks["어노테이션 수 = 이미지 수"] = n_img == n_ann
-            checks["image_id 유일"] = len({a["image_id"]
-                                           for a in j["annotations"]}) == n_ann
-            checks["상자가 이미지 안"] = all(
-                a["bbox"][0] >= 0 and a["bbox"][1] >= 0
-                and a["bbox"][0] + a["bbox"][2] <= im["width"]
-                and a["bbox"][1] + a["bbox"][3] <= im["height"]
-                for im, a in zip(j["images"], j["annotations"]))
-        print(f"[{name}] seed={j['info']['seed']} 이미지 {n_img} / 상자 {n_ann}")
-        for k, v in checks.items():
-            print(f"      {'OK ' if v else 'FAIL'} {k}")
-            ok &= v
-        hashes[name] = {hashlib.md5((d / "train2017" / f).read_bytes()).hexdigest()
-                        for f in files}
-
-    seeds = json.loads((out_root / "seeds.json").read_text(encoding="utf-8"))["sets"]
-    uniq = len({s["seed"] for s in seeds.values()}) == len(seeds)
-    print(f"[시드] {'OK ' if uniq else 'FAIL'} seeds.json 의 시드가 서로 다르다: "
-          f"{ {k: v['seed'] for k, v in seeds.items()} }")
-    ok &= uniq
-    for a in names:
-        for b in names:
-            if a < b:
-                n = len(hashes[a] & hashes[b])
-                print(f"[겹침] {'OK ' if n == 0 else 'FAIL'} {a}∩{b} 동일 픽셀 {n}장")
-                ok &= n == 0
-    print("VERIFY PASS" if ok else "VERIFY FAIL")
+    seed_path = out_root / "seeds.json"
+    if seed_path.is_file():
+        seeds = json.loads(seed_path.read_text(encoding="utf-8-sig")).get("sets", {})
+        selected = {name: seeds[name]["seed"] for name in names if name in seeds}
+        unique = len(set(selected.values())) == len(selected)
+        print(f"[seed] {'OK' if unique else 'FAIL'} selected recorded seeds: {selected}")
+        if len(selected) != len(names):
+            print("[seed] LIMIT some selected sets have no seed catalog entry")
+        ok &= unique
+    else:
+        print("[seed] LIMIT seeds.json unavailable; seed provenance not verified")
+    for i, a in enumerate(names):
+        for b in names[i+1:]:
+            if a in hashes and b in hashes:
+                overlap = len(hashes[a] & hashes[b])
+                print(f"[overlap] {'OK' if not overlap else 'FAIL'} {a} vs {b} "
+                      f"identical encoded files={overlap}")
+                ok &= overlap == 0
+    print("VERIFY PASS (structure only)" if ok else "VERIFY FAIL")
     return 0 if ok else 1
 
 

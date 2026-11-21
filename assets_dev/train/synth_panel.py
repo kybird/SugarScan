@@ -43,6 +43,7 @@
 #            글리프 폭 ≈ 피치의 0.78~0.84, DSEG7 '8' 자연 폭 0.615·높이,
 #            '1' 0.065~0.18·높이(균일 압축으로 상대 폭 보존)
 import argparse
+import hashlib
 import json
 import random
 import sys
@@ -53,6 +54,7 @@ import zlib
 import numpy as np
 
 HERE = Path(__file__).resolve().parent
+_DIAGNOSTIC_SOURCE_SHA256 = hashlib.sha256(Path(__file__).read_bytes()).hexdigest()
 sys.path.insert(0, str(HERE))
 
 from lcd_layout import (  # noqa: E402
@@ -3572,6 +3574,12 @@ def _render_once(value, rng, profile, pid, inverted, scene="panel", trait=None,
                 # 그래서 워프 전 밴드 쿼드를 quad_panel 로 같이 남긴다.
                 # [[unnamed-coordinate-frame]]
                 rects=placer.rects, quad_panel=np.asarray(quad0, np.float32),
+                # Runtime diagnostics only; never exported as training geometry.
+                glass_rect_panel=[float(px0), float(py0), float(px1), float(py1)],
+                camera_diagnostic=dict(requested_zoom=float(cam_zoom),
+                                       configured_zoom_range=list(CAM_ZOOM_RANGE),
+                                       roll_max=CAM_ROLL_MAX, lowc_grain=LOWC_GRAIN,
+                                       wrinkle_glare_p=WRINKLE_GLARE_P),
                 dropped=dropped, wh=W / H, W=W, H=H,
                 c_deg=c_deg,
                 profile=pid, inverted=bool(inverted), scene=scene_kind,
@@ -3942,6 +3950,37 @@ def build_plan(count, seed, degrade_spec=None, lowc_p=None, seven_p=None):
     return rows
 
 
+def _write_diagnostic(out, name, sample, seed, applied_degrade=None):
+    """Bind diagnostic geometry to final PNG bytes outside training manifest.
+
+    panel_pre_camera is AFTER optional body translation and raster-budget resize.
+    No homography is exported. Training loaders never read diagnostics.jsonl.
+    """
+    out = Path(out)
+    path = out / "images" / f"{name}.png"
+    rec = dict(id=name, image_sha256=hashlib.sha256(path.read_bytes()).hexdigest(),
+               seed=seed, degrade=applied_degrade or {},
+               diagnostic_schema_version=1,
+               source_sha256=_DIAGNOSTIC_SOURCE_SHA256)
+    if sample is not None:
+        rec.update(
+            coordinate_frames={k: "panel_pre_camera" for k in
+                               ("rects", "quad_panel", "glass_rect_panel")},
+            rects=[[float(v) for v in r[:4]] + list(r[4:]) for r in sample["rects"]],
+            quad_panel=np.asarray(sample["quad_panel"], float).tolist(),
+            glass_rect_panel=sample["glass_rect_panel"],
+            clip_shot=int(sample.get("clip_shot", 0)),
+            band_clip_pre_camera=int(sample.get("band_clip", 0)),
+            band_shadow=int(sample.get("band_shadow", 0)),
+            band_reflect=int(sample.get("band_reflect", 0)),
+            seg_axis=sample.get("seg_axis", ""), seg_info=sample.get("seg_info", ""),
+            glyph_plane_check=sample["glyph_plane_check"],
+            gpc_stage="post_camera_before_lowc_grain_and_external_degrade",
+            camera_requested=sample["camera_diagnostic"])
+    with (out / "diagnostics.jsonl").open("a", encoding="utf-8") as f:
+        f.write(json.dumps(rec, ensure_ascii=False, allow_nan=False) + "\n")
+
+
 def generate(count, seed0, out_dir, with_reader=False, bg="flat", scene="panel",
              degrade_spec=None, plan_rows=None):
     """plan_rows 를 주면 계획 모드(재개 가능) — 없으면 구판 순차 스트림
@@ -4077,6 +4116,7 @@ def generate(count, seed0, out_dir, with_reader=False, bg="flat", scene="panel",
             cv2.imwrite(str(out / "reader" / f"{name}.png"), rv)
             rec["quad_reader"] = np.round(rq, 2).tolist()
         manifest.append(rec)
+        _write_diagnostic(out, name, s, f"{seed0}:{i}", s.get("degrade"))
         if mf is not None:                  # 계획 모드 — 행 단위 append·플러시
             mf.write(json.dumps(rec, ensure_ascii=False) + "\n")
             mf.flush()
@@ -4148,6 +4188,7 @@ def generate_scene_groups(count, seed0, out_dir, scene="device",
             s_off = render_panel(sample_value(rng_o), rng_o, scene=scene,
                                  skip_digits=True)
             variants = [("pos", s["panel"]), ("off", s_off["panel"])]
+            variant_samples = {"pos": s, "off": s_off}
             if code_p > 0 and grng.random() < code_p:
                 # GEN6 제4변형 — 같은 장면에서 기기가 코드 화면을 보인다.
                 # 코드값은 혈당 검증기(10~600)가 절대 통과시키지 않는 범위만:
@@ -4162,6 +4203,7 @@ def generate_scene_groups(count, seed0, out_dir, scene="device",
                 s_code = render_panel(code_val, rng_c, scene=scene,
                                       screen_mode="code")
                 variants.append(("code", s_code["panel"]))
+                variant_samples["code"] = s_code
             if s.get("neg_frame") is not None:
                 variants.append(("neg", s["neg_frame"]))
             # GEN8 원경 음성 — 줌 하한을 일시적으로 낮춰 '너무 멀어서 못
@@ -4174,6 +4216,7 @@ def generate_scene_groups(count, seed0, out_dir, scene="device",
                 s_far = render_panel(sample_value(rng_f), rng_f, scene=scene)
                 CAM_ZOOM_RANGE = _saved_zoom
                 variants.append(("far", s_far["panel"]))
+                variant_samples["far"] = s_far
             # ── 자가검사 — generate() 가 장마다 돌리는 것과 같은 자(리뷰 중-5)
             q = np.round(s["quad"], 2)
             assert q[:, 0].min() >= 0 and q[:, 0].max() <= s["W"] - 1, gid
@@ -4189,13 +4232,19 @@ def generate_scene_groups(count, seed0, out_dir, scene="device",
                         and np.all(hi_ >= np.asarray(dc[2:]) - 1)) \
                         and not s.get("clip_shot"):
                     raise AssertionError(f"digit containment: {gid}")
+            applied_degrade = {}
             if degrade_spec is not None:
                 # 세 변형이 같은 필름을 쓴다 — 같은 spec, 같은 시드(§1 표 4행).
-                variants = [(k, degrade(v, random.Random(f"{seed_i}:d"),
-                                        degrade_spec)[0])
-                            for k, v in variants]
+                degraded = []
+                for k, v in variants:
+                    im, applied = degrade(v, random.Random(f"{seed_i}:d"), degrade_spec)
+                    degraded.append((k, im))
+                    applied_degrade[k] = applied
+                variants = degraded
             for kind, im in variants:
                 cv2.imwrite(str(out / "images" / f"{gid}_{kind}.png"), im)
+                _write_diagnostic(out, f"{gid}_{kind}", variant_samples.get(kind),
+                                  seed_i, applied_degrade.get(kind))
             rec_pos = dict(
                 id=f"{gid}_pos", scene_group_id=gid, scene_kind="positive",
                 has_band=1, distractor_family=fam, seed=seed_i,
