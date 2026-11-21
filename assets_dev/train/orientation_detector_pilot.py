@@ -55,7 +55,7 @@ def near_eval(pixels, protected):
     return bool(np.any(np.count_nonzero(protected != bits, axis=1) <= DHASH_NEAR))
 
 
-def prepare(out, regression):
+def prepare(out, regression, bf16):
     out.mkdir(parents=True, exist_ok=False)
     source_rows = json_rows(SOURCE / "manifest.jsonl")
     groups = defaultdict(list)
@@ -94,7 +94,7 @@ def prepare(out, regression):
             continue
         groups_used.append(gid)
         for row, src, variants in images:
-            item = dict(id=row["id"], group=gid, source_sha256=sha(src), quarter_turn=turn)
+            item = dict(id=row["id"], group=gid, source_sha256=sha(src), turns_ccw=turn)
             for arm, (im, box) in zip(ARMS, variants):
                 target = out / arm / "train2017" / src.name
                 if not cv2.imwrite(str(target), im):
@@ -124,7 +124,8 @@ def prepare(out, regression):
     write(out / "inputs.json", dict(rows=records, initial_sha256=sha(INITIAL), reader_sha256=sha(READER),
           manifest_sha256=sha(SOURCE/"manifest.jsonl"), protected_sha256=sha(regression/"manifest.jsonl"),
           source_hashes={p:sha(HERE/p) for p in ("orientation_detector_pilot.py","train_band.py","band_net.py")},
-          groups=groups_used, seeds=SEEDS, steps=STEPS, batch_positive=16, batch_negative=4))
+          groups=groups_used, seeds=SEEDS, steps=STEPS, batch_positive=16, batch_negative=4,
+          autocast="bfloat16" if bf16 else "float16"))
 
 
 def train(out):
@@ -153,15 +154,27 @@ def train(out):
                    "--out", str(out/(tag+".pt")), "--resume", str(INITIAL), "--width", "1.5", "--stride", "16",
                    "--size", "416", "--batch", "16", "--neg-ratio", ".25", "--steps", str(STEPS),
                    "--workers", "0", "--lr", ".0001", "--seed", str(seed), "--log", "24"]
+            if config["autocast"] == "bfloat16":
+                cmd.append("--pilot-bf16")
             with (out/(tag+".log")).open("x") as log:
                 subprocess.run(cmd, stdout=log, stderr=subprocess.STDOUT, check=True)
             print(tag, sha(out/(tag+".pt")), flush=True)
+        if config["autocast"] == "bfloat16":
+            logs = [json.loads((out/f"{arm}_{seed}.updates.json").read_text()) for arm in ARMS]
+            if logs[0] != logs[1] or logs[0]["executed"] != STEPS:
+                raise RuntimeError(f"optimizer schedule differs from the paired design: {seed}")
 
 
 def train_one():
     """Count calls that GradScaler actually passes to AdamW."""
     from torch.optim.optimizer import register_optimizer_step_post_hook
     import train_band
+    if "--pilot-bf16" in sys.argv:
+        sys.argv.remove("--pilot-bf16")
+        if not torch.cuda.is_available() or not torch.cuda.is_bf16_supported():
+            raise RuntimeError("CUDA bfloat16 is required for the matched-update run")
+        torch.set_autocast_gpu_dtype(torch.bfloat16)
+        print("CUDA autocast:", torch.get_autocast_gpu_dtype(), flush=True)
     updates = []
     hook = register_optimizer_step_post_hook(lambda optimizer, args, kwargs: updates.append(optimizer.param_groups[0]["lr"]))
     sys.argv.pop(1)
@@ -232,9 +245,10 @@ if __name__ == "__main__":
     ap.add_argument("--out", required=True, type=Path)
     ap.add_argument("--regression", type=Path, default=HERE/"_diag/synth_regression_20261121_final")
     ap.add_argument("--frozen", type=Path, default=HERE/"_diag/stack_diagnosis_20261120_canonical")
+    ap.add_argument("--bf16", action="store_true", help="prepare a matched-update CUDA bfloat16 experiment")
     args = ap.parse_args()
     if args.action == "prepare":
-        prepare(args.out.resolve(), args.regression)
+        prepare(args.out.resolve(), args.regression, args.bf16)
     elif args.action == "train":
         train(args.out.resolve())
     else:

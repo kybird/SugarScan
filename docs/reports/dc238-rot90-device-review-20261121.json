@@ -1,0 +1,1341 @@
+{
+  "schema": "dc238_rot90_printed_device_review_v1",
+  "n": 14,
+  "baseline_lock_sha256": "f4f39400726c4a62dd44700369b90247ed7a4f7ced6877698cff225354843202",
+  "orientation_rows_sha256": "e96f0e53902b3bd118c2f059c530225c7ff412b517159edce594b05af38a8ac4",
+  "grouping_rule": "Printed name only. Generic Glucometer/Digital is an unknown-brand print group, not a certified model family. Unreadable case is separate. No color-based brand assignment.",
+  "outcome_rule": "All existing identity/cw/ccw results retained per ID; no direction chosen using GT.",
+  "scope": "14 human rot90-tagged photos from the existing DC238 development set; neither independent users/devices nor unseen model evaluation.",
+  "cases": [
+    {
+      "index": 0,
+      "id": "datacluster/20210802_15_05_23_000_ELKETNgO12gBRrG69AFvIijhk402_T_2136_4624 (1)",
+      "source_path": "D:\\Project\\sugarScan-corpus\\datacluster-glucometer-ocr\\glucometer_images\\20210802_15_05_23_000_ELKETNgO12gBRrG69AFvIijhk402_T_2136_4624 (1).jpg",
+      "source_sha256": "1873d1e5a715802cdedd810e51cab163f5568a196a68664b002d0ffe8d33afb0",
+      "oriented_dimensions": [
+        2136,
+        4624
+      ],
+      "gt": 122,
+      "routes": {
+        "identity": {
+          "stage": "detector_gate",
+          "value": null,
+          "positive": true,
+          "outcome": "unconfirmed",
+          "raw_correct": false,
+          "text": "",
+          "confidence": 0.0,
+          "score": 0.21308203041553497,
+          "fraction": 0.024988504739993457,
+          "box": [
+            677.1391357421875,
+            2015.4248626708982,
+            1236.6195610046386,
+            2456.5628395080566
+          ],
+          "reader_input_sha256": "7aafabf92e0d3d824c59405dbd25cfd502d1afcc8442dda3ebd99bdaddd0c25f"
+        },
+        "cw": {
+          "stage": "value_gate",
+          "value": null,
+          "positive": true,
+          "outcome": "unconfirmed",
+          "raw_correct": false,
+          "text": "8",
+          "confidence": 0.328681617975235,
+          "score": 0.9544269442558289,
+          "fraction": 0.05916949607388084,
+          "box": [
+            1586.512808227539,
+            688.0017715454101,
+            2654.9401107788085,
+            1234.9824264526367
+          ],
+          "reader_input_sha256": "0095dba972e5f9bc3352dfe4ddb66e6fa841de0f8f75d5c63df66267a0e90049"
+        },
+        "ccw": {
+          "stage": "confidence_gate",
+          "value": 122,
+          "positive": true,
+          "outcome": "unconfirmed",
+          "raw_correct": true,
+          "text": "122",
+          "confidence": 0.8147674202919006,
+          "score": 0.7058432102203369,
+          "fraction": 0.06153020315361894,
+          "box": [
+            1793.8211170196532,
+            893.3846557617187,
+            2883.245083618164,
+            1451.2257415771483
+          ],
+          "reader_input_sha256": "5d02162e9a9d719a99dd052b49a4669e03b39907c07a697c02c9465594cd0c45"
+        }
+      },
+      "review_status": "single_visual_review",
+      "device_family": "Control D",
+      "brand_from_print": "Control D",
+      "exact_model_from_print": null,
+      "printed_evidence": "Control D",
+      "visual_reason": "White body; the actual bezel letters read Control D after a half-turn. Neither Contour nor a color-derived label.",
+      "visual_review_scope": "EXIF-oriented full original photograph plus recorded manually selected native pixels; no OCR identity inference",
+      "print_detail_path": "D:\\Project\\sugarScan\\assets_dev\\train\\_diag\\rot90_device_review_20261121\\print_detail_00.png",
+      "print_detail_sha256": "b48d916c8e41b70802323b94da035d5dbe75081cf041bb948f15dfb30683e52d",
+      "manual_print_selection": {
+        "index": 0,
+        "source_sha256": "1873d1e5a715802cdedd810e51cab163f5568a196a68664b002d0ffe8d33afb0",
+        "box_normalized": [
+          0.22,
+          0.19,
+          0.68,
+          0.83
+        ],
+        "pixel_box": [
+          470,
+          879,
+          1452,
+          3838
+        ],
+        "visual_ccw_quarter_turns": 2,
+        "note": "Manual printed-name evidence only; no model coordinates or OCR used"
+      },
+      "gt_and_predictions_unchanged": true
+    },
+    {
+      "index": 1,
+      "id": "datacluster/20210805_16_33_05_000_iAE8ljvxgPMkKoukne028OsZjyV2_F_3096_4128",
+      "source_path": "D:\\Project\\sugarScan-corpus\\datacluster-glucometer-ocr\\glucometer_images\\20210805_16_33_05_000_iAE8ljvxgPMkKoukne028OsZjyV2_F_3096_4128.jpg",
+      "source_sha256": "5e5670e6549db2664e568af4a34a4538bf7df9a6162f0baf83ff70633cfdc3da",
+      "oriented_dimensions": [
+        3096,
+        4128
+      ],
+      "gt": 143,
+      "routes": {
+        "identity": {
+          "stage": "detector_gate",
+          "value": null,
+          "positive": true,
+          "outcome": "unconfirmed",
+          "raw_correct": false,
+          "text": "6",
+          "confidence": 0.9967256784439087,
+          "score": 0.058738529682159424,
+          "fraction": 0.02330843131623017,
+          "box": [
+            1649.9849166870117,
+            1181.5570129394532,
+            2236.593992614746,
+            1689.3712921142578
+          ],
+          "reader_input_sha256": "5714986f3dd72923c5590558fd24c2e0178cee2ab232b8c09dd27c053428cb0e"
+        },
+        "cw": {
+          "stage": "reader",
+          "value": null,
+          "positive": true,
+          "outcome": "unconfirmed",
+          "raw_correct": false,
+          "text": "",
+          "confidence": 0.0,
+          "score": 0.85362708568573,
+          "fraction": 0.0234048336829437,
+          "box": [
+            2192.3990524291994,
+            1657.3610412597657,
+            2964.486177062988,
+            2044.7791259765625
+          ],
+          "reader_input_sha256": "ced7f0d5d034757f8a7eb86d2c156fc98ccb545155ac8716aaf4209b13c79355"
+        },
+        "ccw": {
+          "stage": "confirmed",
+          "value": 143,
+          "positive": true,
+          "outcome": "correct",
+          "raw_correct": true,
+          "text": "143",
+          "confidence": 0.9923736453056335,
+          "score": 0.9998947381973267,
+          "fraction": 0.020298446708087194,
+          "box": [
+            1031.699821472168,
+            1069.5669982910156,
+            1739.560157775879,
+            1436.0517150878907
+          ],
+          "reader_input_sha256": "43cf5e20184d370537525f5459137298acd8427aefe500e20c9db093c0465c3a"
+        }
+      },
+      "review_status": "single_visual_review",
+      "device_family": "trister",
+      "brand_from_print": "trister",
+      "exact_model_from_print": null,
+      "printed_evidence": "trister TM",
+      "visual_reason": "White device with blue buttons; explicit lower-case trister and TM printed on body. Exact model is not printed.",
+      "visual_review_scope": "EXIF-oriented full original photograph plus recorded manually selected native pixels; no OCR identity inference",
+      "print_detail_path": "D:\\Project\\sugarScan\\assets_dev\\train\\_diag\\rot90_device_review_20261121\\print_detail_01.png",
+      "print_detail_sha256": "c95a26e50988d895efeb2bc403e8ec736acc48768dbd00d8408680c3f6120753",
+      "manual_print_selection": {
+        "index": 1,
+        "source_sha256": "5e5670e6549db2664e568af4a34a4538bf7df9a6162f0baf83ff70633cfdc3da",
+        "box_normalized": [
+          0.18,
+          0.19,
+          0.9,
+          0.66
+        ],
+        "pixel_box": [
+          557,
+          784,
+          2786,
+          2724
+        ],
+        "visual_ccw_quarter_turns": 1,
+        "note": "Manual printed-name evidence only; no model coordinates or OCR used"
+      },
+      "gt_and_predictions_unchanged": true
+    },
+    {
+      "index": 2,
+      "id": "datacluster/20210813_17_40_16_094_000_M8edkDPzbOdnTM3x6Qvupp9OV9o2_F_3096_4128",
+      "source_path": "D:\\Project\\sugarScan-corpus\\datacluster-glucometer-ocr\\glucometer_images\\20210813_17_40_16_094_000_M8edkDPzbOdnTM3x6Qvupp9OV9o2_F_3096_4128.jpg",
+      "source_sha256": "714aba03e778f93a955bcb71fc8c8cccdbea39a7e60c284fec918fcea0737bff",
+      "oriented_dimensions": [
+        3096,
+        4128
+      ],
+      "gt": 161,
+      "routes": {
+        "identity": {
+          "stage": "reader",
+          "value": null,
+          "positive": true,
+          "outcome": "unconfirmed",
+          "raw_correct": false,
+          "text": "",
+          "confidence": 0.0,
+          "score": 0.9240939617156982,
+          "fraction": 0.04484100557209785,
+          "box": [
+            1141.1425506591797,
+            1220.942896270752,
+            1997.1804565429688,
+            1890.4003601074219
+          ],
+          "reader_input_sha256": "c0e54f90a45ccbdda40b1723f0f65973002913ea21046fee5d71d8659c130fda"
+        },
+        "cw": {
+          "stage": "reader",
+          "value": null,
+          "positive": true,
+          "outcome": "unconfirmed",
+          "raw_correct": false,
+          "text": "",
+          "confidence": 0.0,
+          "score": 0.9655902981758118,
+          "fraction": 0.1130906253228068,
+          "box": [
+            1793.3816757202148,
+            1030.7257667541503,
+            3219.4503387451173,
+            2044.2328994750976
+          ],
+          "reader_input_sha256": "70559381fb6836c72eec59bc1e28f9593668cbd057389b85a6ddcdc27b276e1d"
+        },
+        "ccw": {
+          "stage": "reader",
+          "value": null,
+          "positive": true,
+          "outcome": "unconfirmed",
+          "raw_correct": false,
+          "text": "",
+          "confidence": 0.0,
+          "score": 0.9866820573806763,
+          "fraction": 0.07629456605374192,
+          "box": [
+            850.891960144043,
+            1114.1668350219727,
+            2044.0388168334962,
+            1931.3893936157226
+          ],
+          "reader_input_sha256": "ea024c200f11d713f8fbf14ce2a8dbd694b50412b2ce691b3ead3914e0f43853"
+        }
+      },
+      "review_status": "single_visual_review",
+      "device_family": "unknown_generic_print",
+      "brand_from_print": null,
+      "exact_model_from_print": null,
+      "printed_evidence": "Glucometer; Digital",
+      "visual_reason": "Only generic Glucometer and Digital words are visible; the blue body is not brand evidence.",
+      "visual_review_scope": "EXIF-oriented full original photograph plus recorded manually selected native pixels; no OCR identity inference",
+      "print_detail_path": "D:\\Project\\sugarScan\\assets_dev\\train\\_diag\\rot90_device_review_20261121\\print_detail_02.png",
+      "print_detail_sha256": "96640d79646959170665a1e04c4c73e13bc18eedb85d03ca779eeb674cea1f38",
+      "manual_print_selection": {
+        "index": 2,
+        "source_sha256": "714aba03e778f93a955bcb71fc8c8cccdbea39a7e60c284fec918fcea0737bff",
+        "box_normalized": [
+          0.22,
+          0.02,
+          0.75,
+          0.98
+        ],
+        "pixel_box": [
+          681,
+          83,
+          2322,
+          4045
+        ],
+        "visual_ccw_quarter_turns": 2,
+        "note": "Manual printed-name evidence only; no model coordinates or OCR used"
+      },
+      "gt_and_predictions_unchanged": true
+    },
+    {
+      "index": 3,
+      "id": "datacluster/20210814_11_38_55_489_000_alOL9zeX9re31uArwahC7nZPPPk2_F_3264_2448",
+      "source_path": "D:\\Project\\sugarScan-corpus\\datacluster-glucometer-ocr\\glucometer_images\\20210814_11_38_55_489_000_alOL9zeX9re31uArwahC7nZPPPk2_F_3264_2448.jpg",
+      "source_sha256": "c57e8fc6534bc7a7051b7216a7afe9cb712f23e6060fdb4a533557831019459b",
+      "oriented_dimensions": [
+        2448,
+        3264
+      ],
+      "gt": 134,
+      "routes": {
+        "identity": {
+          "stage": "confidence_gate",
+          "value": 325,
+          "positive": true,
+          "outcome": "unconfirmed",
+          "raw_correct": false,
+          "text": "325",
+          "confidence": 0.35936498641967773,
+          "score": 0.9966464638710022,
+          "fraction": 0.030958312990230004,
+          "box": [
+            598.5306335449219,
+            1119.1160751342773,
+            1304.2088928222656,
+            1469.65166015625
+          ],
+          "reader_input_sha256": "6b33912f829f975bd5de5f98543c40e92122ca2c622e18ce844430925e43116e"
+        },
+        "cw": {
+          "stage": "confirmed",
+          "value": 134,
+          "positive": true,
+          "outcome": "correct",
+          "raw_correct": true,
+          "text": "134",
+          "confidence": 0.9901021718978882,
+          "score": 0.9987272620201111,
+          "fraction": 0.02232183965510557,
+          "box": [
+            1710.6957641601564,
+            873.7248001098633,
+            2168.0279296875,
+            1263.7204833984374
+          ],
+          "reader_input_sha256": "a82ea198ac5273de423634a974d119dd7740b9be922763ad08d89b152b7f688e"
+        },
+        "ccw": {
+          "stage": "detector_gate",
+          "value": null,
+          "positive": true,
+          "outcome": "unconfirmed",
+          "raw_correct": false,
+          "text": "",
+          "confidence": 0.0,
+          "score": 0.18443095684051514,
+          "fraction": 0.013489133390994541,
+          "box": [
+            1073.5636962890626,
+            680.7549041748047,
+            1558.9194030761719,
+            902.8226440429688
+          ],
+          "reader_input_sha256": "6bfa4a4058672acc03b9af955188998787a932b99a9b186b8250d92714570615"
+        }
+      },
+      "review_status": "single_visual_review",
+      "device_family": "COOL",
+      "brand_from_print": "COOL",
+      "exact_model_from_print": null,
+      "printed_evidence": "COOL",
+      "visual_reason": "Stylized COOL letters above display are visible in rotated native detail; exact model and manufacturer not inferred.",
+      "visual_review_scope": "EXIF-oriented full original photograph plus recorded manually selected native pixels; no OCR identity inference",
+      "print_detail_path": "D:\\Project\\sugarScan\\assets_dev\\train\\_diag\\rot90_device_review_20261121\\print_detail_03.png",
+      "print_detail_sha256": "67588bae71ed1b9d166d65ff5094b2fe5034432c48b10e8eab935bd6116e8a6b",
+      "manual_print_selection": {
+        "index": 3,
+        "source_sha256": "c57e8fc6534bc7a7051b7216a7afe9cb712f23e6060fdb4a533557831019459b",
+        "box_normalized": [
+          0.17,
+          0.28,
+          0.83,
+          0.57
+        ],
+        "pixel_box": [
+          416,
+          914,
+          2032,
+          1860
+        ],
+        "visual_ccw_quarter_turns": -1,
+        "note": "Manual printed-name evidence only; no model coordinates or OCR used"
+      },
+      "gt_and_predictions_unchanged": true
+    },
+    {
+      "index": 4,
+      "id": "datacluster/20210815_10_32_52_534_000_yhc2U5hUNIOPWXky2iOPPiKsNMr2_F_3000_4000",
+      "source_path": "D:\\Project\\sugarScan-corpus\\datacluster-glucometer-ocr\\glucometer_images\\20210815_10_32_52_534_000_yhc2U5hUNIOPWXky2iOPPiKsNMr2_F_3000_4000.jpg",
+      "source_sha256": "7b36cc1f7fb4906a49e060715b775ad193d3fddcdf0f759a732c676c663c60b4",
+      "oriented_dimensions": [
+        3000,
+        4000
+      ],
+      "gt": 92,
+      "routes": {
+        "identity": {
+          "stage": "value_gate",
+          "value": null,
+          "positive": true,
+          "outcome": "unconfirmed",
+          "raw_correct": false,
+          "text": "0",
+          "confidence": 0.622272253036499,
+          "score": 0.8909326195716858,
+          "fraction": 0.03723118045499253,
+          "box": [
+            1061.8535041809082,
+            1142.3258781433105,
+            1848.6217498779297,
+            1710.1858139038086
+          ],
+          "reader_input_sha256": "2d1b4b5fd9971319acac428d532ce61d8319858b9f37dd7a31b7d19e66aad6cd"
+        },
+        "cw": {
+          "stage": "confirmed",
+          "value": 261,
+          "positive": true,
+          "outcome": "wrong",
+          "raw_correct": false,
+          "text": "261",
+          "confidence": 0.9612586498260498,
+          "score": 0.9788700342178345,
+          "fraction": 0.05572857354805819,
+          "box": [
+            2165.985107421875,
+            1165.3547286987305,
+            3146.608543395996,
+            1847.3115921020508
+          ],
+          "reader_input_sha256": "f8ba8960c11abc99f0218cca1f486f79f2e78295f9acdbef10d11c04cd497447"
+        },
+        "ccw": {
+          "stage": "confirmed",
+          "value": 92,
+          "positive": true,
+          "outcome": "correct",
+          "raw_correct": true,
+          "text": "92",
+          "confidence": 0.9994072914123535,
+          "score": 0.9995617270469666,
+          "fraction": 0.05249212085233012,
+          "box": [
+            878.4036636352539,
+            1148.5857009887695,
+            1836.0485076904297,
+            1806.3508987426758
+          ],
+          "reader_input_sha256": "8ee7401b7250721e483955c6068552a709e15792d1400448a9633fd085de4efc"
+        }
+      },
+      "review_status": "single_visual_review",
+      "device_family": "On Call Plus",
+      "brand_from_print": "On Call",
+      "exact_model_from_print": "Plus",
+      "printed_evidence": "On Call Plus",
+      "visual_reason": "Complete On Call Plus body print visible; purple/gray color was not used to identify it.",
+      "visual_review_scope": "EXIF-oriented full original photograph plus recorded manually selected native pixels; no OCR identity inference",
+      "print_detail_path": "D:\\Project\\sugarScan\\assets_dev\\train\\_diag\\rot90_device_review_20261121\\print_detail_04.png",
+      "print_detail_sha256": "2e3d1c3b8c547cc8bdd995a134a2a28e544b1c6b4d53a24a334e2a139803cc49",
+      "manual_print_selection": {
+        "index": 4,
+        "source_sha256": "7b36cc1f7fb4906a49e060715b775ad193d3fddcdf0f759a732c676c663c60b4",
+        "box_normalized": [
+          0.09,
+          0.13,
+          0.9,
+          0.53
+        ],
+        "pixel_box": [
+          270,
+          520,
+          2700,
+          2120
+        ],
+        "visual_ccw_quarter_turns": 1,
+        "note": "Manual printed-name evidence only; no model coordinates or OCR used"
+      },
+      "gt_and_predictions_unchanged": true
+    },
+    {
+      "index": 5,
+      "id": "datacluster/20210817_14_21_28_297_000_RzUGTTev9QQWmGcQlRGXNMSmZri2_T_2659_2038",
+      "source_path": "D:\\Project\\sugarScan-corpus\\datacluster-glucometer-ocr\\glucometer_images\\20210817_14_21_28_297_000_RzUGTTev9QQWmGcQlRGXNMSmZri2_T_2659_2038.jpg",
+      "source_sha256": "2bd17f6bed339c7baf53389612cd1d7a80e87c57a0a6225ef36799c1984de291",
+      "oriented_dimensions": [
+        2038,
+        2659
+      ],
+      "gt": 137,
+      "routes": {
+        "identity": {
+          "stage": "detector_gate",
+          "value": null,
+          "positive": true,
+          "outcome": "unconfirmed",
+          "raw_correct": false,
+          "text": "",
+          "confidence": 0.0,
+          "score": 0.9180026054382324,
+          "fraction": 0.014381684281885852,
+          "box": [
+            803.5817077159882,
+            995.4841976642609,
+            1165.1119178771974,
+            1211.0538761138916
+          ],
+          "reader_input_sha256": "6661cfb4a61bda50aeb7f95e10be4385c8b4a2d4fe43fb91fafad927a3ea5216"
+        },
+        "cw": {
+          "stage": "confidence_gate",
+          "value": 27,
+          "positive": true,
+          "outcome": "unconfirmed",
+          "raw_correct": false,
+          "text": "27",
+          "confidence": 0.33565038442611694,
+          "score": 0.9736209511756897,
+          "fraction": 0.08905769450442524,
+          "box": [
+            1003.7673269271851,
+            656.3916202783585,
+            1839.8917199611665,
+            1233.587299489975
+          ],
+          "reader_input_sha256": "797e2cc47d9c2d67204e10806573485ec6d8404b3219f1113a2d26d52520d19f"
+        },
+        "ccw": {
+          "stage": "confidence_gate",
+          "value": 437,
+          "positive": true,
+          "outcome": "unconfirmed",
+          "raw_correct": false,
+          "text": "437",
+          "confidence": 0.5069260597229004,
+          "score": 0.9990791082382202,
+          "fraction": 0.0835163627038002,
+          "box": [
+            668.1966231584549,
+            814.6821330070496,
+            1519.1155606746674,
+            1346.5526288032534
+          ],
+          "reader_input_sha256": "a3a06a1e2a7bfdc256bd72c1eee486b588b72533f8469a753fb90c37b2bea2cb"
+        }
+      },
+      "review_status": "single_visual_review",
+      "device_family": "unknown_generic_print",
+      "brand_from_print": null,
+      "exact_model_from_print": null,
+      "printed_evidence": "Glucometer; Digital",
+      "visual_reason": "Generic Glucometer and Digital printing only; no independently readable brand/model.",
+      "visual_review_scope": "EXIF-oriented full original photograph plus recorded manually selected native pixels; no OCR identity inference",
+      "print_detail_path": "D:\\Project\\sugarScan\\assets_dev\\train\\_diag\\rot90_device_review_20261121\\print_detail_05.png",
+      "print_detail_sha256": "e8cda60af4149852fbb775ba3996c374660fe915ceeff6b116a6eecf817ab0ff",
+      "manual_print_selection": {
+        "index": 5,
+        "source_sha256": "2bd17f6bed339c7baf53389612cd1d7a80e87c57a0a6225ef36799c1984de291",
+        "box_normalized": [
+          0.27,
+          0.02,
+          0.7,
+          0.89
+        ],
+        "pixel_box": [
+          550,
+          53,
+          1427,
+          2367
+        ],
+        "visual_ccw_quarter_turns": 2,
+        "note": "Manual printed-name evidence only; no model coordinates or OCR used"
+      },
+      "gt_and_predictions_unchanged": true
+    },
+    {
+      "index": 6,
+      "id": "datacluster/20210823_07_32_43_877_000_TLA5Quo5ujdx8G4F6QH7MeBxwRp1_F_4160_3120",
+      "source_path": "D:\\Project\\sugarScan-corpus\\datacluster-glucometer-ocr\\glucometer_images\\20210823_07_32_43_877_000_TLA5Quo5ujdx8G4F6QH7MeBxwRp1_F_4160_3120.jpg",
+      "source_sha256": "4e23f956a0a24aa1b55e6a36d8d89434f82ecb84af3ccd814f69f55205eacea3",
+      "oriented_dimensions": [
+        3120,
+        4160
+      ],
+      "gt": 103,
+      "routes": {
+        "identity": {
+          "stage": "detector_gate",
+          "value": null,
+          "positive": true,
+          "outcome": "unconfirmed",
+          "raw_correct": false,
+          "text": "",
+          "confidence": 0.0,
+          "score": 0.061312947422266006,
+          "fraction": 0.03589317196261694,
+          "box": [
+            1464.5977020263672,
+            171.38329696655273,
+            2167.9808959960938,
+            833.7031555175781
+          ],
+          "reader_input_sha256": "61f813f6f1797e2885059c8d3a8ac525eb316c78b40d5dc24e1de13c79994693"
+        },
+        "cw": {
+          "stage": "reader",
+          "value": null,
+          "positive": true,
+          "outcome": "unconfirmed",
+          "raw_correct": false,
+          "text": "",
+          "confidence": 0.0,
+          "score": 0.9715784192085266,
+          "fraction": 0.10496623575771233,
+          "box": [
+            -1.3505630493164062,
+            381.5401611328125,
+            1355.249008178711,
+            1385.7994842529297
+          ],
+          "reader_input_sha256": "8fff1c03777023b25e715c76e37ba4682ce4c6128065fefa184692fda4c7e58a"
+        },
+        "ccw": {
+          "stage": "value_gate",
+          "value": null,
+          "positive": true,
+          "outcome": "unconfirmed",
+          "raw_correct": false,
+          "text": "08",
+          "confidence": 0.6160164475440979,
+          "score": 0.8692268133163452,
+          "fraction": 0.0398563517571165,
+          "box": [
+            1241.708480834961,
+            1509.3074188232422,
+            2256.2559661865234,
+            2019.1934204101562
+          ],
+          "reader_input_sha256": "55088091cea46834eae879db905328787316a6ccfb52aacade2daadee2593753"
+        }
+      },
+      "review_status": "single_visual_review",
+      "device_family": "Control D",
+      "brand_from_print": "Control D",
+      "exact_model_from_print": null,
+      "printed_evidence": "Control D",
+      "visual_reason": "Blurred but Control D letter sequence is still readable in native body detail; no exact model designation.",
+      "visual_review_scope": "EXIF-oriented full original photograph plus recorded manually selected native pixels; no OCR identity inference",
+      "print_detail_path": "D:\\Project\\sugarScan\\assets_dev\\train\\_diag\\rot90_device_review_20261121\\print_detail_06.png",
+      "print_detail_sha256": "de1d0dffef01998873ff3da5bd594a949f35ff50ce3d4584f855e5e0ed633be2",
+      "manual_print_selection": {
+        "index": 6,
+        "source_sha256": "4e23f956a0a24aa1b55e6a36d8d89434f82ecb84af3ccd814f69f55205eacea3",
+        "box_normalized": [
+          0.32,
+          0.28,
+          0.56,
+          0.7
+        ],
+        "pixel_box": [
+          998,
+          1165,
+          1747,
+          2912
+        ],
+        "visual_ccw_quarter_turns": 2,
+        "note": "Manual printed-name evidence only; no model coordinates or OCR used"
+      },
+      "gt_and_predictions_unchanged": true
+    },
+    {
+      "index": 7,
+      "id": "datacluster/20210827_08_08_08_894_000_JwWZC6W7dQdr2ZV4C3xk1eJjnd62_T_1952_4160 (1)",
+      "source_path": "D:\\Project\\sugarScan-corpus\\datacluster-glucometer-ocr\\glucometer_images\\20210827_08_08_08_894_000_JwWZC6W7dQdr2ZV4C3xk1eJjnd62_T_1952_4160 (1).jpg",
+      "source_sha256": "7e1804fabd33cf97d8b48b5d42b6e6ea094b4beb4e95e9508ef290d69666ebaa",
+      "oriented_dimensions": [
+        4160,
+        1952
+      ],
+      "gt": 213,
+      "routes": {
+        "identity": {
+          "stage": "reader",
+          "value": null,
+          "positive": true,
+          "outcome": "unconfirmed",
+          "raw_correct": false,
+          "text": "",
+          "confidence": 0.0,
+          "score": 0.3293796181678772,
+          "fraction": 0.05504891058119055,
+          "box": [
+            1332.5453262329102,
+            536.6584320068359,
+            2084.377899169922,
+            1131.225341796875
+          ],
+          "reader_input_sha256": "8b3f988e0a57d28a559db831b857955008c7111f9a8d86e8593765608ea88c93"
+        },
+        "cw": {
+          "stage": "value_gate",
+          "value": null,
+          "positive": true,
+          "outcome": "unconfirmed",
+          "raw_correct": false,
+          "text": "2",
+          "confidence": 0.9541324973106384,
+          "score": 0.6898147463798523,
+          "fraction": 0.06192258731825077,
+          "box": [
+            578.9655609130859,
+            2115.3048706054688,
+            1424.6271057128906,
+            2709.9058990478516
+          ],
+          "reader_input_sha256": "fd80a21ae303a1b9db919da5a04ca55ddf0b010d62ba6d37c83d0aa1681383e9"
+        },
+        "ccw": {
+          "stage": "confirmed",
+          "value": 213,
+          "positive": true,
+          "outcome": "correct",
+          "raw_correct": true,
+          "text": "213",
+          "confidence": 0.9948727488517761,
+          "score": 0.9950560331344604,
+          "fraction": 0.06396191093426377,
+          "box": [
+            485.37730407714844,
+            1461.7158660888672,
+            1353.308609008789,
+            2060.140167236328
+          ],
+          "reader_input_sha256": "c3594ff77d7e5fd9864fd58bd3e0eb7e293c09bf06a61fd51ce9f96324496eb9"
+        }
+      },
+      "review_status": "single_visual_review",
+      "device_family": "OneTouch Select Plus Simple",
+      "brand_from_print": "OneTouch",
+      "exact_model_from_print": "Select Plus Simple",
+      "printed_evidence": "ONETOUCH; Select Plus Simple",
+      "visual_reason": "Both brand and green model strip are readable on body.",
+      "visual_review_scope": "EXIF-oriented full original photograph plus recorded manually selected native pixels; no OCR identity inference",
+      "print_detail_path": "D:\\Project\\sugarScan\\assets_dev\\train\\_diag\\rot90_device_review_20261121\\print_detail_07.png",
+      "print_detail_sha256": "a9b68ee36e33dda77e88c9982156ad93e71238966a290c4d2f2ce42ce5e2083e",
+      "manual_print_selection": {
+        "index": 7,
+        "source_sha256": "7e1804fabd33cf97d8b48b5d42b6e6ea094b4beb4e95e9508ef290d69666ebaa",
+        "box_normalized": [
+          0.26,
+          0.12,
+          0.75,
+          0.84
+        ],
+        "pixel_box": [
+          1082,
+          234,
+          3120,
+          1640
+        ],
+        "visual_ccw_quarter_turns": 1,
+        "note": "Manual printed-name evidence only; no model coordinates or OCR used"
+      },
+      "gt_and_predictions_unchanged": true
+    },
+    {
+      "index": 8,
+      "id": "datacluster/20210828_08_28_27_426_000_TLA5Quo5ujdx8G4F6QH7MeBxwRp1_F_4160_3120",
+      "source_path": "D:\\Project\\sugarScan-corpus\\datacluster-glucometer-ocr\\glucometer_images\\20210828_08_28_27_426_000_TLA5Quo5ujdx8G4F6QH7MeBxwRp1_F_4160_3120.jpg",
+      "source_sha256": "254e89991f8b573bb97fb1d62f12e588c07b0fd7bde67a4b68e06b2a97dd1bdb",
+      "oriented_dimensions": [
+        3120,
+        4160
+      ],
+      "gt": 94,
+      "routes": {
+        "identity": {
+          "stage": "detector_gate",
+          "value": null,
+          "positive": true,
+          "outcome": "unconfirmed",
+          "raw_correct": false,
+          "text": "491",
+          "confidence": 0.7007338404655457,
+          "score": 0.12602180242538452,
+          "fraction": 0.04856515063326697,
+          "box": [
+            1191.9759826660156,
+            1971.6302337646484,
+            2142.5694427490234,
+            2634.7284240722656
+          ],
+          "reader_input_sha256": "f06aca146e01db6cbad1adc89bfbd81514f83f2ad2e04ef8e9a7c3048aad4706"
+        },
+        "cw": {
+          "stage": "reader",
+          "value": null,
+          "positive": true,
+          "outcome": "unconfirmed",
+          "raw_correct": false,
+          "text": "",
+          "confidence": 0.0,
+          "score": 0.7043685913085938,
+          "fraction": 0.10197118970809849,
+          "box": [
+            -68.5435791015625,
+            978.7314300537109,
+            1221.5876007080078,
+            2004.5995635986328
+          ],
+          "reader_input_sha256": "e9b84af4a047f4e2397465e07e6555ac816db8328d6e01c4ce243e650f73db7c"
+        },
+        "ccw": {
+          "stage": "confirmed",
+          "value": 94,
+          "positive": true,
+          "outcome": "correct",
+          "raw_correct": true,
+          "text": "94",
+          "confidence": 0.9985381364822388,
+          "score": 0.9735654592514038,
+          "fraction": 0.0539467662826246,
+          "box": [
+            1670.8679656982422,
+            1334.9718170166016,
+            2784.8167724609375,
+            1963.5337982177734
+          ],
+          "reader_input_sha256": "97af6587ea0f0b9845056c3f4882f16b4ab36dde3db8d146af74c2bca15da591"
+        }
+      },
+      "review_status": "single_visual_review",
+      "device_family": "Control D",
+      "brand_from_print": "Control D",
+      "exact_model_from_print": null,
+      "printed_evidence": "Control D",
+      "visual_reason": "Explicit Control D printing on black bezel, independently of its dark body color.",
+      "visual_review_scope": "EXIF-oriented full original photograph plus recorded manually selected native pixels; no OCR identity inference",
+      "print_detail_path": "D:\\Project\\sugarScan\\assets_dev\\train\\_diag\\rot90_device_review_20261121\\print_detail_08.png",
+      "print_detail_sha256": "6d072588b24c31a7ba4940d43e267cfcb013a1a6aca01070279dfd79f2bee3ab",
+      "manual_print_selection": {
+        "index": 8,
+        "source_sha256": "254e89991f8b573bb97fb1d62f12e588c07b0fd7bde67a4b68e06b2a97dd1bdb",
+        "box_normalized": [
+          0.3,
+          0.2,
+          0.68,
+          0.98
+        ],
+        "pixel_box": [
+          936,
+          832,
+          2122,
+          4077
+        ],
+        "visual_ccw_quarter_turns": 2,
+        "note": "Manual printed-name evidence only; no model coordinates or OCR used"
+      },
+      "gt_and_predictions_unchanged": true
+    },
+    {
+      "index": 9,
+      "id": "datacluster/20210829_11_57_47_887_000_xXNkd3clw0X4SPc4R0T3vmui7Hv1_F_3096_4128",
+      "source_path": "D:\\Project\\sugarScan-corpus\\datacluster-glucometer-ocr\\glucometer_images\\20210829_11_57_47_887_000_xXNkd3clw0X4SPc4R0T3vmui7Hv1_F_3096_4128.jpg",
+      "source_sha256": "e352a5c8ff5274a142a17f4ead68bd644e92822cecfd60210986b0819fced42f",
+      "oriented_dimensions": [
+        3096,
+        4128
+      ],
+      "gt": 136,
+      "routes": {
+        "identity": {
+          "stage": "reader",
+          "value": null,
+          "positive": true,
+          "outcome": "unconfirmed",
+          "raw_correct": false,
+          "text": "",
+          "confidence": 0.0,
+          "score": 0.39521294832229614,
+          "fraction": 0.07483570706949269,
+          "box": [
+            134.215970993042,
+            1991.7874786376954,
+            1232.5661041259766,
+            2862.5679885864256
+          ],
+          "reader_input_sha256": "4f5ee1e7bfbc62e776f3935fc71c60e7380bdd623d2a6f8e28b4708e1f692202"
+        },
+        "cw": {
+          "stage": "confidence_gate",
+          "value": 96,
+          "positive": true,
+          "outcome": "unconfirmed",
+          "raw_correct": false,
+          "text": "96",
+          "confidence": 0.6501743197441101,
+          "score": 0.9994688630104065,
+          "fraction": 0.08869610759403557,
+          "box": [
+            1083.6181091308595,
+            1429.567465209961,
+            2421.7759963989256,
+            2276.6736328125
+          ],
+          "reader_input_sha256": "64f5ffa0a83b795f61861cd8b582d35f68910fc87c3a894582b0d72a4d4f6367"
+        },
+        "ccw": {
+          "stage": "confirmed",
+          "value": 136,
+          "positive": true,
+          "outcome": "correct",
+          "raw_correct": true,
+          "text": "136",
+          "confidence": 0.9874526858329773,
+          "score": 0.9987128973007202,
+          "fraction": 0.058675788104151236,
+          "box": [
+            1481.3684371948243,
+            938.3180213928223,
+            2507.2697937011717,
+            1669.2786209106446
+          ],
+          "reader_input_sha256": "a1a869096beaea8df8512a6f460a90258f2c2effe7eef34c764cb93c18055791"
+        }
+      },
+      "review_status": "single_visual_review",
+      "device_family": "unknown_unreadable_print",
+      "brand_from_print": null,
+      "exact_model_from_print": null,
+      "printed_evidence": "unreadable; unknown preserved",
+      "visual_reason": "Body printing remains illegible in native detail due to blur and reflection. Similar blue shape does not establish brand.",
+      "visual_review_scope": "EXIF-oriented full original photograph plus recorded manually selected native pixels; no OCR identity inference",
+      "print_detail_path": "D:\\Project\\sugarScan\\assets_dev\\train\\_diag\\rot90_device_review_20261121\\print_detail_09.png",
+      "print_detail_sha256": "95705562766bdc6d15362c5dcd9ca98bf6c39b288bd408cee7fce5c126570be8",
+      "manual_print_selection": {
+        "index": 9,
+        "source_sha256": "e352a5c8ff5274a142a17f4ead68bd644e92822cecfd60210986b0819fced42f",
+        "box_normalized": [
+          0.34,
+          0.2,
+          0.83,
+          0.94
+        ],
+        "pixel_box": [
+          1053,
+          826,
+          2570,
+          3880
+        ],
+        "visual_ccw_quarter_turns": 2,
+        "note": "Manual printed-name evidence only; no model coordinates or OCR used"
+      },
+      "gt_and_predictions_unchanged": true
+    },
+    {
+      "index": 10,
+      "id": "datacluster/20210831_11_06_41_498_000_FbEEcxrFB8T6PlGK1SiKfySYN2x2_F_3000_4000 (1)",
+      "source_path": "D:\\Project\\sugarScan-corpus\\datacluster-glucometer-ocr\\glucometer_images\\20210831_11_06_41_498_000_FbEEcxrFB8T6PlGK1SiKfySYN2x2_F_3000_4000 (1).jpg",
+      "source_sha256": "6461101cce63a8cac57cdd1aa293b8e6d95f713ffb5cdd8213763521abafe846",
+      "oriented_dimensions": [
+        3000,
+        4000
+      ],
+      "gt": 163,
+      "routes": {
+        "identity": {
+          "stage": "reader",
+          "value": null,
+          "positive": true,
+          "outcome": "unconfirmed",
+          "raw_correct": false,
+          "text": "",
+          "confidence": 0.0,
+          "score": 0.2903376817703247,
+          "fraction": 0.02815670232297028,
+          "box": [
+            1266.9702529907227,
+            1359.0839385986328,
+            1980.5456161499023,
+            1832.5874328613281
+          ],
+          "reader_input_sha256": "8a9162a1b3bde6bf56b0d7d530a09a8916cfb498a22ba6a13927e2231093ade1"
+        },
+        "cw": {
+          "stage": "confirmed",
+          "value": 69,
+          "positive": true,
+          "outcome": "wrong",
+          "raw_correct": false,
+          "text": "69",
+          "confidence": 0.9833279848098755,
+          "score": 0.9846709966659546,
+          "fraction": 0.08034207644129765,
+          "box": [
+            1430.78031539917,
+            1159.4924926757812,
+            2690.538787841797,
+            1924.8018264770508
+          ],
+          "reader_input_sha256": "5f19b63cdf7a6d148956c20c22068051b6a5c261bcc06c44f8da5c706f3d77ed"
+        },
+        "ccw": {
+          "stage": "confirmed",
+          "value": 163,
+          "positive": true,
+          "outcome": "correct",
+          "raw_correct": true,
+          "text": "163",
+          "confidence": 0.9993221759796143,
+          "score": 0.9971392154693604,
+          "fraction": 0.08477092718185911,
+          "box": [
+            1010.3231430053711,
+            1067.2901153564453,
+            2313.8946533203125,
+            1847.6470947265625
+          ],
+          "reader_input_sha256": "ed572d5b55a26f6f6f9f0dc01c30c7e904116d6ca035682e79ec4bdb6768eaa0"
+        }
+      },
+      "review_status": "single_visual_review",
+      "device_family": "unknown_generic_print",
+      "brand_from_print": null,
+      "exact_model_from_print": null,
+      "printed_evidence": "Glucometer; Digital",
+      "visual_reason": "Generic Glucometer and Digital words are readable; blue body is insufficient for a Control D attribution.",
+      "visual_review_scope": "EXIF-oriented full original photograph plus recorded manually selected native pixels; no OCR identity inference",
+      "print_detail_path": "D:\\Project\\sugarScan\\assets_dev\\train\\_diag\\rot90_device_review_20261121\\print_detail_10.png",
+      "print_detail_sha256": "cc2c3772f41249f20e897218756c3f91783184ad64e7c6db0f8863e44b57e06e",
+      "manual_print_selection": {
+        "index": 10,
+        "source_sha256": "6461101cce63a8cac57cdd1aa293b8e6d95f713ffb5cdd8213763521abafe846",
+        "box_normalized": [
+          0.29,
+          0.02,
+          0.76,
+          0.96
+        ],
+        "pixel_box": [
+          870,
+          80,
+          2280,
+          3840
+        ],
+        "visual_ccw_quarter_turns": 2,
+        "note": "Manual printed-name evidence only; no model coordinates or OCR used"
+      },
+      "gt_and_predictions_unchanged": true
+    },
+    {
+      "index": 11,
+      "id": "datacluster/20210831_11_09_10_349_000_FbEEcxrFB8T6PlGK1SiKfySYN2x2_F_3000_4000 (1)",
+      "source_path": "D:\\Project\\sugarScan-corpus\\datacluster-glucometer-ocr\\glucometer_images\\20210831_11_09_10_349_000_FbEEcxrFB8T6PlGK1SiKfySYN2x2_F_3000_4000 (1).jpg",
+      "source_sha256": "3574a83a21a7b0a47ae73a18f136536b9d31d2f0652dfa970caa4556bb0f4597",
+      "oriented_dimensions": [
+        3000,
+        4000
+      ],
+      "gt": 150,
+      "routes": {
+        "identity": {
+          "stage": "detector_gate",
+          "value": null,
+          "positive": true,
+          "outcome": "unconfirmed",
+          "raw_correct": false,
+          "text": "",
+          "confidence": 0.0,
+          "score": 0.45272096991539,
+          "fraction": 0.014379762979187945,
+          "box": [
+            1187.2066497802734,
+            1680.086898803711,
+            1666.1853790283203,
+            2040.3474807739258
+          ],
+          "reader_input_sha256": "99742144573bc6f3449e7e65d4ce7617c9b8d71a3983ebfa1a11d0c96513a262"
+        },
+        "cw": {
+          "stage": "detector_gate",
+          "value": null,
+          "positive": true,
+          "outcome": "unconfirmed",
+          "raw_correct": false,
+          "text": "1051",
+          "confidence": 0.5415062308311462,
+          "score": 0.1715335100889206,
+          "fraction": 0.045158521508856214,
+          "box": [
+            1528.5709381103516,
+            1126.1890411376953,
+            2480.026626586914,
+            1695.73974609375
+          ],
+          "reader_input_sha256": "7f8499c18c4af5e2526f9d18c3f12352c9f611dfc1ee079570dd5fc2bbd08b84"
+        },
+        "ccw": {
+          "stage": "confirmed",
+          "value": 150,
+          "positive": true,
+          "outcome": "correct",
+          "raw_correct": true,
+          "text": "150",
+          "confidence": 0.9987348914146423,
+          "score": 0.9320535659790039,
+          "fraction": 0.044641262978434494,
+          "box": [
+            1373.9838600158691,
+            1295.3174591064453,
+            2310.319137573242,
+            1867.436408996582
+          ],
+          "reader_input_sha256": "f631a8806144bfbfeea88e64ab8f4a438f58bbdb7a298ca76b253ea1a5798e66"
+        }
+      },
+      "review_status": "single_visual_review",
+      "device_family": "unknown_generic_print",
+      "brand_from_print": null,
+      "exact_model_from_print": null,
+      "printed_evidence": "Glucometer; Digital",
+      "visual_reason": "Generic Glucometer and Digital print; model remains unknown even though composition resembles index 10.",
+      "visual_review_scope": "EXIF-oriented full original photograph plus recorded manually selected native pixels; no OCR identity inference",
+      "print_detail_path": "D:\\Project\\sugarScan\\assets_dev\\train\\_diag\\rot90_device_review_20261121\\print_detail_11.png",
+      "print_detail_sha256": "e3c5c15d244d599404016735a378a69392b4f23cfa5413d23d38fef25494f8c8",
+      "manual_print_selection": {
+        "index": 11,
+        "source_sha256": "3574a83a21a7b0a47ae73a18f136536b9d31d2f0652dfa970caa4556bb0f4597",
+        "box_normalized": [
+          0.26,
+          0.14,
+          0.65,
+          0.87
+        ],
+        "pixel_box": [
+          780,
+          560,
+          1950,
+          3480
+        ],
+        "visual_ccw_quarter_turns": 2,
+        "note": "Manual printed-name evidence only; no model coordinates or OCR used"
+      },
+      "gt_and_predictions_unchanged": true
+    },
+    {
+      "index": 12,
+      "id": "datacluster/20210831_14_01_56_887_000_TLA5Quo5ujdx8G4F6QH7MeBxwRp1_F_4160_3120",
+      "source_path": "D:\\Project\\sugarScan-corpus\\datacluster-glucometer-ocr\\glucometer_images\\20210831_14_01_56_887_000_TLA5Quo5ujdx8G4F6QH7MeBxwRp1_F_4160_3120.jpg",
+      "source_sha256": "a02b87c4506f209eebc942878acaa10777c2c46c9dd768d96d1fc5c8e456e3d9",
+      "oriented_dimensions": [
+        3120,
+        4160
+      ],
+      "gt": 204,
+      "routes": {
+        "identity": {
+          "stage": "detector_gate",
+          "value": null,
+          "positive": true,
+          "outcome": "unconfirmed",
+          "raw_correct": false,
+          "text": "",
+          "confidence": 0.0,
+          "score": 0.377679705619812,
+          "fraction": 0.01822531887043624,
+          "box": [
+            1154.9844207763672,
+            2131.976791381836,
+            1741.7738647460938,
+            2535.102752685547
+          ],
+          "reader_input_sha256": "a4a8a9dce2a2696240eecce547f62432d4465fdf9c00595c1ec1939571662c47"
+        },
+        "cw": {
+          "stage": "reader",
+          "value": null,
+          "positive": true,
+          "outcome": "unconfirmed",
+          "raw_correct": false,
+          "text": "",
+          "confidence": 0.0,
+          "score": 0.9504613876342773,
+          "fraction": 0.04667181790027826,
+          "box": [
+            889.9433898925781,
+            1239.3731384277344,
+            1958.591552734375,
+            1806.2228088378906
+          ],
+          "reader_input_sha256": "5e9aab190493d8137c3c82a107e7d20df53fba0589b381a866a61c3b8de60e17"
+        },
+        "ccw": {
+          "stage": "value_gate",
+          "value": null,
+          "positive": true,
+          "outcome": "unconfirmed",
+          "raw_correct": false,
+          "text": "2104",
+          "confidence": 0.5791540145874023,
+          "score": 0.9995217323303223,
+          "fraction": 0.058954462758965744,
+          "box": [
+            1774.6834869384766,
+            1340.3582000732422,
+            2962.957000732422,
+            1984.3023376464844
+          ],
+          "reader_input_sha256": "52e9aa388b293727b2b734255a540fb2401d42f41829cf26dc58cdb707d69300"
+        }
+      },
+      "review_status": "single_visual_review",
+      "device_family": "Control D",
+      "brand_from_print": "Control D",
+      "exact_model_from_print": null,
+      "printed_evidence": "Control D",
+      "visual_reason": "Control D printed clearly above the display in the original view; no exact model.",
+      "visual_review_scope": "EXIF-oriented full original photograph plus recorded manually selected native pixels; no OCR identity inference",
+      "print_detail_path": "D:\\Project\\sugarScan\\assets_dev\\train\\_diag\\rot90_device_review_20261121\\print_detail_12.png",
+      "print_detail_sha256": "badb439f663e7c6164fd75daa45c55c182c94f047a9a760e1a31df2468057774",
+      "manual_print_selection": {
+        "index": 12,
+        "source_sha256": "a02b87c4506f209eebc942878acaa10777c2c46c9dd768d96d1fc5c8e456e3d9",
+        "box_normalized": [
+          0.22,
+          0.11,
+          0.7,
+          0.96
+        ],
+        "pixel_box": [
+          686,
+          458,
+          2184,
+          3994
+        ],
+        "visual_ccw_quarter_turns": 2,
+        "note": "Manual printed-name evidence only; no model coordinates or OCR used"
+      },
+      "gt_and_predictions_unchanged": true
+    },
+    {
+      "index": 13,
+      "id": "datacluster/20210902_15_22_10_472_000_4dBgkM3IS9WGSEOANZ2MRNV51jz2_F_3000_4000",
+      "source_path": "D:\\Project\\sugarScan-corpus\\datacluster-glucometer-ocr\\glucometer_images\\20210902_15_22_10_472_000_4dBgkM3IS9WGSEOANZ2MRNV51jz2_F_3000_4000.jpg",
+      "source_sha256": "62257c209fdfafe38d37dc76b68bd0f159a5d87d7733ca5e060747b32d4b621e",
+      "oriented_dimensions": [
+        3000,
+        4000
+      ],
+      "gt": 118,
+      "routes": {
+        "identity": {
+          "stage": "confidence_gate",
+          "value": 93,
+          "positive": true,
+          "outcome": "unconfirmed",
+          "raw_correct": false,
+          "text": "93",
+          "confidence": 0.37565237283706665,
+          "score": 0.5486003756523132,
+          "fraction": 0.023648058573910856,
+          "box": [
+            100.57625770568848,
+            763.2624626159668,
+            622.4639892578125,
+            1307.012939453125
+          ],
+          "reader_input_sha256": "27e8c52fc9d1317beeb176f6e3f0241e1d3567bc4450e965c9ecf03b80e968ed"
+        },
+        "cw": {
+          "stage": "detector_gate",
+          "value": null,
+          "positive": true,
+          "outcome": "unconfirmed",
+          "raw_correct": false,
+          "text": "",
+          "confidence": 0.0,
+          "score": 0.06275254487991333,
+          "fraction": 0.09916071015138186,
+          "box": [
+            2479.0468215942383,
+            1030.692481994629,
+            3643.703079223633,
+            2052.391815185547
+          ],
+          "reader_input_sha256": "254f4bb88db017489f900b5e6076742d480e17b4d23920e7cf78e3d105190a5e"
+        },
+        "ccw": {
+          "stage": "reader",
+          "value": null,
+          "positive": true,
+          "outcome": "unconfirmed",
+          "raw_correct": false,
+          "text": "",
+          "confidence": 0.0,
+          "score": 0.6818228960037231,
+          "fraction": 0.08843169486669467,
+          "box": [
+            182.00602531433105,
+            301.513671875,
+            1327.2773742675781,
+            1228.0891418457031
+          ],
+          "reader_input_sha256": "3b8a1e1f06e960a31a7a1204fbd81943f07a3780c1bd9d334f19b384320e5124"
+        }
+      },
+      "review_status": "single_visual_review",
+      "device_family": "OneTouch Select Plus Simple",
+      "brand_from_print": "OneTouch",
+      "exact_model_from_print": "Select Plus Simple",
+      "printed_evidence": "ONETOUCH; Select Plus Simple",
+      "visual_reason": "Both body print strings are readable in native detail despite reflection crossing ONETOUCH.",
+      "visual_review_scope": "EXIF-oriented full original photograph plus recorded manually selected native pixels; no OCR identity inference",
+      "print_detail_path": "D:\\Project\\sugarScan\\assets_dev\\train\\_diag\\rot90_device_review_20261121\\print_detail_13.png",
+      "print_detail_sha256": "42c24d7359136b4946f49de07cf060fa10d7dc3153b38bb4da5c28b1f81ae48b",
+      "manual_print_selection": {
+        "index": 13,
+        "source_sha256": "62257c209fdfafe38d37dc76b68bd0f159a5d87d7733ca5e060747b32d4b621e",
+        "box_normalized": [
+          0.24,
+          0.44,
+          0.79,
+          0.73
+        ],
+        "pixel_box": [
+          720,
+          1760,
+          2370,
+          2920
+        ],
+        "visual_ccw_quarter_turns": -1,
+        "note": "Manual printed-name evidence only; no model coordinates or OCR used"
+      },
+      "gt_and_predictions_unchanged": true
+    }
+  ]
+}

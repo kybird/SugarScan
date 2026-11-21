@@ -62,8 +62,37 @@ $base = "$d/stack_diagnosis_20261120_canonical"
 & $p -B assets_dev/train/freeze_dc238_regression.py --run $base --out "$d/frozen_dc238_20261121"
 & $p -B assets_dev/train/probe_frame_orientation.py --run $base --out "$d/frame_orientation_20261121"
 & $p -B assets_dev/train/audit_synth_orientation.py assets_dev/train/synth_coco/GEN10B_TRAIN assets_dev/train/synth_coco/GEN10C_TRAIN assets_dev/train/synth_coco/GEN9_READER --out "$d/frame_orientation_20261121/corpus-roll.json"
+$trial = "$d/orientation_detector_pilot_20261121_v3"
 foreach ($action in @('prepare','train','evaluate')) {
-    & $p -B assets_dev/train/orientation_detector_pilot.py $action --out "$d/orientation_detector_pilot_20261121"
+    $precision = if ($action -eq 'prepare') { @('--bf16') } else { @() }
+    & $p -B assets_dev/train/orientation_detector_pilot.py $action --out $trial @precision
     if ($LASTEXITCODE -ne 0) {throw $action}
 }
 ```
+
+### 같은 예산으로 실행한 결과
+
+최초 FP16 실행에서 GradScaler가 회전군의 실제 optimizer update를 시드마다 2회
+건너뛰었다. 이 실행은 `_v2`에 보존했다. 별도 `_v3`에서 양쪽 모두 BF16으로 다시
+실행했고 전체 6모델에서 실제 update가 96회였다. 세 쌍의 학습률 배열은 각각 같았다.
+훈련 이미지 768개에서 원본 픽셀과 상자의 정확한 회전, 학습과 회귀 집합의 분리를
+확인했다. 검증 명령은 [입력과 합성 회귀 검증](orientation-pilot-verification-20261121.md)에 있다.
+
+| 시드 | 전체 207장 정답 원방향 → 회전 | 전체 오답 | 무정답 31장 내 확정 | 90도 14장 내 검출 게이트 탈락 | 90도 정답 |
+|---|---:|---:|---:|---:|---:|
+| 20261121 | 89 → 91 | 10 → 14 | 9 → 11 | 10 → 4 | 0 → 0 |
+| 20261122 | 90 → 94 | 12 → 18 | 8 → 8 | 9 → 5 | 0 → 0 |
+| 20261123 | 91 → 90 | 12 → 17 | 7 → 7 | 9 → 4 | 0 → 0 |
+
+회전군에서 세 시드 모두 새 오답이 늘었다. 대조군에는 없던 확정 오답은 각각
+8·12·11건이고, 대조군의 오답에서 벗어난 경우는 4·6·6건이다.
+`_diag/orientation_detector_pilot_20261121_v3`에 238장 전체의 단계별 결과,
+ID별 `transitions_*.json` 및 `eval-summary.json`을 보존했다.
+
+**검출기 회전 학습 후보는 기각했다.** 회전군이 검출 게이트를 더 자주 통과했어도
+동결된 리더까지 연결하면 옆으로 누운 사진의 정답은 늘지 않았다. 평가 전용 합성
+72장에서도 6개 모델 모두 기존 기준 모델보다 정상 숫자 정답이 줄고 부분 가림
+`regression_20261121_g5_partial`에 새 숫자 확정이 생겼다. 판정 범위는 이 짧은
+warm-start와 고정 리더다. 전장면 방향 보정의 관찰 결과와 같은 조건의 재학습
+비교를 각각 보존한다. 실촬 14장의 기기 인쇄명별 결과도 함께 검토했다.
+[기기 인쇄명별 14장 짝비교](dc238-rot90-device-review-20261121.md)
