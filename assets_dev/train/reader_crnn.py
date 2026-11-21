@@ -139,6 +139,19 @@ class BandCrops(torch.utils.data.Dataset):
                  jitter=0.0, aug=False, aug_paddle=False):
         self.root = Path(set_dir)
         self.split = split
+        self.bound_targets_sha256 = None
+        if (self.root / "bound_targets_v2.jsonl").exists():
+            from certified_reader_inputs import load_bound_reader_set
+            if boxes is not None or jitter or aug or aug_paddle or split != "train2017":
+                raise ValueError("approved tensors require the original split, pixels and crop")
+            self.items, self._certified, self.skipped, self.bound_targets_sha256 = load_bound_reader_set(
+                self.root, IN_H, IN_W)
+            if limit:
+                self.items = random.Random(SEED).sample(self.items, min(limit,len(self.items)))
+            self.jitter, self.aug, self.aug_paddle = 0., False, False
+            return
+        if (self.root / "targets_v2.jsonl").exists():
+            raise ValueError("reader training needs adjudicated crops; raw v2 targets cannot use legacy labels")
         coco = json.loads((self.root / "annotations" /
                            f"instances_{split}.json").read_text(encoding="utf-8"))
         labels = {}
@@ -147,6 +160,8 @@ class BandCrops(torch.utils.data.Dataset):
                 encoding="utf-8").splitlines():
             if line.strip():
                 m = json.loads(line)
+                if m.get("target_schema_version") is not None:
+                    raise ValueError("reader training needs bound targets for a versioned manifest")
                 # 거절 학습(2026-11-15 설계 §4): 음성 행은 label=None —
                 # 빈 문자열로 읽어 "길이 0 CTC 타깃"이 되게 한다.
                 labels[f"{m['id']}.png"] = m["label"] or ""
@@ -221,6 +236,9 @@ class BandCrops(torch.utils.data.Dataset):
 
     def __getitem__(self, i):
         fname, box, label = self.items[i]
+        if self.bound_targets_sha256 is not None:
+            return (torch.from_numpy(self._certified[fname].copy()), torch.tensor(encode(label), dtype=torch.long),
+                    len(label), label)
         if fname in self._pc:                  # RAM 캐시(2026-11-18)
             pad, PX0, PY0, W, H = self._pc[fname]
         else:                                  # 프레임 밖 상자 — 전체 폴백용
@@ -503,7 +521,7 @@ def main():
                        if isinstance(v, (int, float, str, bool, type(None)))},
                "dataset": {"jitter": ds.jitter, "aug": ds.aug,
                            "aug_paddle": ds.aug_paddle, "n_items": len(ds),
-                           "boxes": str(args.boxes)}}
+                           "boxes": str(args.boxes), "bound_targets_sha256": ds.bound_targets_sha256}}
 
     ld = loaders(ds, args.batch, workers=4)
     # RAM 캐시(2026-11-18) 이후 항목당 비용이 ~0.4ms 로 떨어져 워커 수가
