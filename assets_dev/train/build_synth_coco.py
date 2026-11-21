@@ -221,12 +221,12 @@ def box_to_bbox(box, w, h):
     return [round(x0, 2), round(y0, 2), round(x1 - x0, 2), round(y1 - y0, 2)]
 
 
-def build_set(name, count, seed, out_root, wide_share=None, bg="flat",
+def _build_panel_set_raw(name, count, seed, out_root, wide_share=None, bg="flat",
               scene="panel", degrade_spec=None, plan_only=False, fresh=False):
     set_dir = out_root / name
     use_plan = name in PLAN_SETS
-    if set_dir.exists() and (not use_plan or fresh):
-        shutil.rmtree(set_dir)
+    if set_dir.exists():
+        raise FileExistsError(f"raw panel renderer requires new output: {set_dir}")
     set_dir.mkdir(parents=True, exist_ok=True)
 
     # 가로형 비중은 추첨 가중치로 준다 — 코퍼스를 두 번 굽고 합치지 않는다.
@@ -381,70 +381,30 @@ def box_sheet(set_dir, coco, out_png, n=10, cols=5):
     print(f"      상자 확인판 {len(picks)}장 -> {out_png}")
 
 
+def build_set(name, count, seed, out_root, wide_share=None, bg="flat",
+              scene="panel", degrade_spec=None, plan_only=False, fresh=False,
+              resume=False):
+    from safe_synth_build import build_panel
+    options = dict(wide_share=wide_share, bg=bg, scene=scene,
+                   degrade_spec=degrade_spec)
+    return build_panel(name, count, seed, out_root, options, _build_panel_set_raw,
+                       fresh=fresh, resume=resume, plan_only=plan_only)
+
+
 def build_scene_group_set(name, count, seed, out_root, scene="device",
                           plain_p=0.10, degrade_spec=None, fresh=False,
                           roll_max=None, lowc_grain=False, wrinkle_glare_p=0.0,
-                          code_p=0.0, far_p=0.0, zoom_min=None):
-    """거절 학습용 장면 그룹 세트(2026-11-15) — 설계 §1 표 5행·§2.
-
-    generate_scene_groups 로 굽고 COCO 로 내보낸다. **음성 이미지도 COCO
-    images 에 들어가고 해당 image_id 의 annotation 은 0 개다.** 양성만
-    상자·라벨을 가진다. 재개 대신 --fresh 재굽기로 간다 — 세대 전체가 시드의
-    결정적 함수라 재굽기 결과는 바이트 동일이므로 부분 재개가 필요 없다.
-    """
-    set_dir = out_root / name
-    if set_dir.exists():
-        shutil.rmtree(set_dir)
-    set_dir.mkdir(parents=True, exist_ok=True)
-    synth_panel.set_wide_share(synth_panel.DEFAULT_WIDE_SHARE)
-
-    n_imgs = synth_panel.generate_scene_groups(
-        count, seed, set_dir, scene=scene, plain_p=plain_p,
-        degrade_spec=degrade_spec, roll_max=roll_max,
-        lowc_grain=lowc_grain, wrinkle_glare_p=wrinkle_glare_p,
-        code_p=code_p, far_p=far_p, zoom_min=zoom_min)
-    (set_dir / "images").rename(set_dir / "train2017")
-
-    rows = [json.loads(l) for l in
-            (set_dir / "manifest.jsonl").read_text(encoding="utf-8").splitlines()
-            if l.strip()]
-    assert len(rows) == n_imgs, \
-        f"{name}: 매니페스트 {len(rows)} != 생성 {n_imgs}"
-    n_pos = sum(1 for r in rows if r["has_band"])
-
-    coco = {
-        "info": {"description": f"sugarScan scene-group set {name}",
-                 "generator": "synth_panel.py via build_synth_coco.py",
-                 "set": name, "seed": seed, "count": n_imgs,
-                 "scene_groups": count},
-        "licenses": [],
-        "categories": [CATEGORY],
-        "images": [],
-        "annotations": [],
-    }
-    ann_id = 0
-    for i, r in enumerate(rows):
-        fname = f"{r['id']}.png"
-        assert (set_dir / "train2017" / fname).exists(), fname
-        coco["images"].append({"id": i, "file_name": fname,
-                               "width": r["w"], "height": r["h"]})
-        if not r["has_band"]:
-            continue                    # 음성 — annotation 0개(설계 §1)
-        bbox = box_to_bbox(r["box"], r["w"], r["h"])
-        assert bbox[2] > MIN_SIDE and bbox[3] > MIN_SIDE, (r["id"], bbox)
-        coco["annotations"].append({
-            "id": ann_id, "image_id": i, "category_id": CATEGORY["id"],
-            "bbox": bbox, "area": round(bbox[2] * bbox[3], 2),
-            "iscrowd": 0, "segmentation": [],
-        })
-        ann_id += 1
-
-    (set_dir / "annotations").mkdir()
-    ann_path = set_dir / "annotations" / "instances_train2017.json"
-    ann_path.write_text(json.dumps(coco), encoding="utf-8")
-    print(f"[{name}] seed={seed}  장면그룹 {count} -> 이미지 {len(rows)}장 "
-          f"(양성 {n_pos}·음성 {len(rows)-n_pos}) / 상자 {ann_id}개 -> {ann_path}")
-    return coco
+                          code_p=0.0, far_p=0.0, zoom_min=None, jobs=1,
+                          shard_size=200, seed_policy="fixed-shards-v1",
+                          resume=False, plan_only=False, target_mode="legacy"):
+    from safe_synth_build import build_scene
+    options = dict(scene=scene, plain_p=plain_p, degrade_spec=degrade_spec,
+                   roll_max=roll_max, lowc_grain=lowc_grain,
+                   wrinkle_glare_p=wrinkle_glare_p, code_p=code_p,
+                   far_p=far_p, zoom_min=zoom_min, target_mode=target_mode)
+    return build_scene(name, count, seed, out_root, options, jobs=jobs,
+                       shard_size=shard_size, seed_policy=seed_policy,
+                       fresh=fresh, resume=resume, plan_only=plan_only)
 
 
 def verify(out_root, names):
@@ -509,10 +469,9 @@ def main():
                     help="열화 사슬을 모든 세트에 적용 — synth_panel.py 의 "
                          "형식(blur=…,noise=…,jpeg=…). off 면 기존 재현.")
     ap.add_argument("--plan-only", action="store_true",
-                    help="계획(PLAN_SETS)만 만들고 렌더는 건너뛴다 — 축 분포"
-                         "감사용.")
+                    help="생성 설정과 shard 계획만 .plans에 저장한다. 렌더와 기존 세트 변경 없음.")
     ap.add_argument("--fresh", action="store_true",
-                    help="계획·매니페스트를 버리고 처음부터 다시 굽는다.")
+                    help="새 출력을 검증한 뒤 기존 세트를 .backups로 보존하고 교체한다.")
     ap.add_argument("--scene-group", action="append", default=[],
                     metavar="NAME:COUNT:SEED",
                     help="거절 학습 장면 그룹 세트(예: SGD:3000:20261115). "
@@ -533,9 +492,19 @@ def main():
                          "높이/이미지 중앙 0.155 vs 합성 0.273 측정으로 "
                          "0.40 권장.")
     ap.add_argument("--jobs", type=int, default=1,
-                    help="병렬 굽기 프로세스 수. 각 세트를 N 청크로 쪼개 "
-                         "N개 프로세스로 동시에 굽는다(2026-11-17 사람 지시 "
-                         "'16코어 32쓰레드인데 13%밖에 안쓴다').")
+                    help="고정 shard를 실행할 프로세스 수. 기본 seed 정책에서 jobs는 이미지/ID를 바꾸지 않는다.")
+    ap.add_argument("--resume", action="store_true",
+                    help="reuse only hash-verified shards from an identical interrupted build")
+    ap.add_argument("--shard-size", type=int, default=200,
+                    help="fixed deterministic shard size; independent of --jobs")
+    ap.add_argument("--seed-policy", choices=("fixed-shards-v1", "legacy-jobs-v0"),
+                    default="fixed-shards-v1")
+    ap.add_argument("--target-mode", choices=("legacy", "experimental_v2"), default="legacy")
+    ap.add_argument("--scene", choices=("device", "panel", "mixed"), default="device")
+    ap.add_argument("--code-p", type=float, default=None)
+    ap.add_argument("--roll-max", type=float, default=None)
+    ap.add_argument("--lowc-grain", action="store_true")
+    ap.add_argument("--wrinkle-glare-p", type=float, default=None)
     args = ap.parse_args()
 
     out_root = Path(args.out)
@@ -549,114 +518,21 @@ def main():
 
     out_root.mkdir(parents=True, exist_ok=True)
 
-    # ── 병렬 굽기: 각 세트를 jobs 청크로 쪼개 N프로세스로 동시 굽기 ──────
-    if args.jobs > 1 and sg_specs:
-        import subprocess
-        import shutil
-        import sys as _sys
-        PY_EXE = _sys.executable
-        THIS = Path(__file__).resolve()
-        THIS_STR = str(THIS)
-        gen_flags = []
-        if args.gen6: gen_flags.append("--gen6")
-        elif args.gen5: gen_flags.append("--gen5")
-        if args.plain_p != 0.10:
-            gen_flags.extend(["--plain-p", str(args.plain_p)])
-        if args.far_p > 0:
-            gen_flags.extend(["--far-p", str(args.far_p)])
-        if args.zoom_min is not None:
-            gen_flags.extend(["--zoom-min", str(args.zoom_min)])
-
-        procs = []
-        sub_map = {}
-        for n, c, s in sg_specs:
-            chunk = max(1, c // args.jobs)
-            sub_map[n] = []
-            for j in range(args.jobs):
-                sub_c = chunk if j < args.jobs - 1 else c - chunk * (args.jobs - 1)
-                if sub_c <= 0:
-                    continue
-                sub_n = f"{n}_w{j}"
-                sub_map[n].append((sub_n, sub_c, s * 100 + j))
-                cmd = [PY_EXE, THIS_STR, "--out", str(out_root), "--sets", "",
-                       "--scene-group", f"{sub_n}:{sub_c}:{s * 100 + j}",
-                       "--jobs", "1"] + gen_flags
-                procs.append(subprocess.Popen(cmd, cwd=str(THIS.parent)))
-        print(f"[병렬] {len(procs)}프로세스 굽기 시작 (jobs={args.jobs})",
-              flush=True)
-        fails = [p.wait() or p.returncode for p in procs]
-        if any(fails):
-            print(f"[병렬] 실패한 프로세스 있음: {fails}")
-            return 1
-        # 서브세트 → 본세트 병합
-        for n, subs in sub_map.items():
-            final = out_root / n
-            final.mkdir(parents=True, exist_ok=True)
-            (final / "images").mkdir(exist_ok=True)
-            mf_lines = []
-            for sub_n, _, _ in subs:
-                sub = out_root / sub_n
-                smf = sub / "manifest.jsonl"
-                if smf.exists():
-                    mf_lines.extend(
-                        l for l in smf.read_text(encoding="utf-8").splitlines()
-                        if l.strip())
-                si = sub / "train2017" if (sub / "train2017").exists() \
-                    else sub / "images"
-                if si.exists():
-                    for f in si.iterdir():
-                        shutil.move(str(f), str(final / "images" / f.name))
-                shutil.rmtree(sub, ignore_errors=True)
-            (final / "manifest.jsonl").write_text(
-                "\n".join(mf_lines) + "\n", encoding="utf-8")
-            # COCO 주석 재생성 — 매니페스트에서 직접
-            rows = [json.loads(l) for l in mf_lines if l.strip()]
-            coco = {"info": {"description": f"sugarScan scene-group set {n}",
-                            "generator": "parallel bake",
-                            "set": n, "seed": subs[0][2], "count": len(rows)},
-                   "licenses": [], "categories": [CATEGORY],
-                   "images": [], "annotations": []}
-            ann_id = 0
-            for i, r in enumerate(rows):
-                fname = f"{r['id']}.png"
-                assert (final / "images" / fname).exists(), fname
-                coco["images"].append({"id": i, "file_name": fname,
-                                       "width": r["w"], "height": r["h"]})
-                if r.get("has_band"):
-                    bbox = box_to_bbox(r["box"], r["w"], r["h"])
-                    coco["annotations"].append({
-                        "id": ann_id, "image_id": i,
-                        "category_id": CATEGORY["id"],
-                        "bbox": bbox, "area": round(bbox[2] * bbox[3], 2),
-                        "iscrowd": 0, "segmentation": []})
-                    ann_id += 1
-            (final / "annotations").mkdir(exist_ok=True)
-            (final / "annotations" / "instances_train2017.json").write_text(
-                json.dumps(coco), encoding="utf-8")
-            # images → train2017 rename
-            tr = final / "train2017"
-            if not tr.exists():
-                (final / "images").rename(tr)
-            print(f"[병렬] {n}: {len(rows)}행 · 상자 {ann_id}개 병합 완료")
-        # seeds.json 갱신
-        seed_path = out_root / "seeds.json"
-        existing = json.loads(seed_path.read_text()) if seed_path.exists() else {}
-        for n, _, s in sg_specs:
-            existing["sets"] = existing.get("sets", {})
-            existing["sets"][n] = {"count": 0, "seed": s, "scene_group": True}
-        seed_path.write_text(json.dumps(existing, ensure_ascii=False, indent=2))
-        print("[병렬] 굽기·병합 완료")
-        return 0
-
-    for n, c, s in sg_specs:
+    # All render options travel in one serialized dictionary to every shard.
+    # jobs schedules fixed shards; it cannot drop or rewrite render flags.
+    for n, c, seed in sg_specs:
         build_scene_group_set(
-            n, c, s, out_root, plain_p=args.plain_p,
+            n, c, seed, out_root, scene=args.scene, plain_p=args.plain_p,
             degrade_spec=synth_panel.parse_degrade(args.degrade),
-            roll_max=45.0 if (args.gen5 or args.gen6) else None,
-            lowc_grain=bool(args.gen5 or args.gen6),
-            wrinkle_glare_p=0.15 if (args.gen5 or args.gen6) else 0.0,
-            code_p=0.30 if args.gen6 else 0.0,
-            far_p=args.far_p, zoom_min=args.zoom_min)
+            roll_max=args.roll_max if args.roll_max is not None else (45.0 if (args.gen5 or args.gen6) else None),
+            lowc_grain=bool(args.lowc_grain or args.gen5 or args.gen6),
+            wrinkle_glare_p=(args.wrinkle_glare_p if args.wrinkle_glare_p is not None
+                             else 0.15 if (args.gen5 or args.gen6) else 0.0),
+            code_p=args.code_p if args.code_p is not None else (0.30 if args.gen6 else 0.0),
+            far_p=args.far_p, zoom_min=args.zoom_min, jobs=args.jobs,
+            shard_size=args.shard_size, seed_policy=args.seed_policy,
+            target_mode=args.target_mode, fresh=args.fresh, resume=args.resume,
+            plan_only=args.plan_only)
 
     seeds = {}
     for name in names:
@@ -671,21 +547,20 @@ def main():
             assert seed not in seeds.values(), f"시드 중복: {name}"
         coco = build_set(name, count, seed, out_root, share, bg, scene,
                          synth_panel.parse_degrade(args.degrade),
-                         plan_only=args.plan_only, fresh=args.fresh)
+                         plan_only=args.plan_only, fresh=args.fresh, resume=args.resume)
         seeds[name] = seed
-        box_sheet(out_root / name, coco, out_root / f"{name}_boxcheck.png",
-                  n=args.sheet_n)
+        if coco is not None:
+            box_sheet(out_root / name, coco, out_root / f"{name}_boxcheck.png",
+                      n=args.sheet_n)
 
-    seed_path = out_root / "seeds.json"
-    seed_path.write_text(json.dumps(
-        {"sets": {**{n: {"count": SETS[n][0], "seed": SETS[n][1]} for n in names},
-                  **{n: {"count": c, "seed": s, "scene_group": True}
-                     for n, c, s in sg_specs}},
-         "note": "세트마다 다른 시드 — B 는 A 로 학습한 검출기가 처음 보는 장이어야 "
-                 "리더가 배포와 같은 품질의 상자를 본다. scene_group 세트는 "
-                 "거절 학습(2026-11-15)용 — 음성 변형이 상자 없이 들어간다."},
-        ensure_ascii=False, indent=2), encoding="utf-8")
-    print(f"시드 기록 -> {seed_path}: {seeds}")
+    if not args.plan_only:
+        from safe_synth_build import merge_seed_catalog
+        merge_seed_catalog(out_root, {
+            **{n: {"count": SETS[n][0], "seed": SETS[n][1]} for n in names},
+            **{n: {"count": c, "seed": seed, "scene_group": True,
+                   "seed_policy": args.seed_policy, "shard_size": args.shard_size}
+               for n, c, seed in sg_specs}})
+    print("Build planning completed" if args.plan_only else "Build completed; seed catalog merged")
     return 0
 
 

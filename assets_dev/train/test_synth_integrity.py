@@ -94,6 +94,22 @@ class CorpusIntegrityTest(unittest.TestCase):
         r["reader_label"] = ""
         self.assertFalse(self.run_check()["pass"])
 
+    def test_ignore_may_have_explicitly_unselected_crop(self):
+        r = self.v2()
+        r.update(reader_target_kind="ignore", reader_label=None, legibility="unknown")
+        r["target_evidence"].update(crop_state="not_selected", crop_sha256=None)
+        self.assertTrue(self.run_check()["pass"])
+        r["target_evidence"].pop("crop_state")
+        self.assertFalse(self.run_check()["pass"])
+
+    def test_numeric_and_blank_require_actual_selected_crop_hash(self):
+        r = self.v2()
+        r["target_evidence"].update(crop_state="not_selected", crop_sha256=None)
+        self.assertFalse(self.run_check()["pass"])
+        r.update(content_kind="off_lcd", reader_target_kind="blank", reader_label="")
+        r["target_evidence"]["reason"] = "no_target_sequence_in_final_crop"
+        self.assertFalse(self.run_check()["pass"])
+
     def test_digit_like_code_cannot_be_blank(self):
         r = self.v2()
         r.update(content_kind="code", reader_target_kind="blank", reader_label="")

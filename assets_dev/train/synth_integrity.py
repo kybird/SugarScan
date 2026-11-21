@@ -55,7 +55,12 @@ def _target_checks(row, errors):
     if not isinstance(ev, dict) or not ev.get("method") or not ev.get("reason"):
         bad("v2 target requires evidence method and reason")
     else:
-        for key in ("image_sha256", "crop_sha256"):
+        keys = ["image_sha256"]
+        unselected = (rt == "ignore" and ev.get("crop_state") == "not_selected"
+                      and ev.get("crop_sha256") is None)
+        if not unselected:
+            keys.append("crop_sha256")
+        for key in keys:
             value = ev.get(key)
             if not isinstance(value, str) or len(value) != 64 or any(c not in "0123456789abcdef" for c in value):
                 bad(f"invalid evidence {key}")
