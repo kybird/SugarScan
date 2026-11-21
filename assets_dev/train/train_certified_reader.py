@@ -14,7 +14,7 @@ import torch
 from torch.optim.optimizer import register_optimizer_step_post_hook
 
 from certified_reader_inputs import digest
-from reader_crnn import BLANK, CHARSET, BandCrops, CRNN, collate, run_epoch
+from reader_crnn import BLANK, CHARSET, BandCrops, CRNN, collate, evaluate, run_epoch
 
 SEEDS = (2026112001, 2026112002, 2026112003)
 UPDATES = 3800
@@ -25,6 +25,8 @@ BLANK_SLOTS = 32
 def schedule(labels, seed):
     numeric = [i for i, label in enumerate(labels) if label]
     blanks = [i for i, label in enumerate(labels) if not label]
+    if any(not (10 <= int(labels[i]) <= 600 and labels[i] == str(int(labels[i]))) for i in numeric):
+        raise ValueError("registered reader expects an integer glucose label from 10 to 600")
     if set("".join(labels)) != set(CHARSET) or not any(len(label) == 3 for label in labels) or not blanks:
         raise ValueError("approved targets must cover all digits, three-digit values and explicit blank")
     positive_rng = random.Random(seed)
@@ -38,6 +40,7 @@ def schedule(labels, seed):
 def main():
     parser = argparse.ArgumentParser(__doc__)
     parser.add_argument("--set", required=True, type=Path)
+    parser.add_argument("--validation-set", required=True, type=Path)
     parser.add_argument("--out", required=True, type=Path)
     parser.add_argument("--seed", type=int, required=True, choices=SEEDS)
     parser.add_argument("--plan-only", action="store_true")
@@ -46,8 +49,16 @@ def main():
     if manifest.get("split") not in (None, "train"):
         raise ValueError("a validation manifest cannot enter training")
     dataset = BandCrops(args.set)
-    if dataset.bound_targets_sha256 is None:
+    validation = BandCrops(args.validation_set)
+    if dataset.bound_targets_sha256 is None or validation.bound_targets_sha256 is None:
         raise ValueError("the registered reader requires adjudicated synthetic data")
+    validation_manifest = json.loads((args.validation_set / "adjudication.json").read_text(encoding="utf-8"))
+    if validation_manifest.get("split") != "val" or manifest.get("upstream_adjudication_sha256") != (
+            validation_manifest.get("upstream_adjudication_sha256")):
+        raise ValueError("training and validation must come from the same frozen split")
+    training_names = {item[0] for item in dataset.items}
+    if training_names.intersection(item[0] for item in validation.items):
+        raise ValueError("validation IDs overlap training")
     labels = [label for _, _, label in dataset.items]
     planned = schedule(labels, args.seed)
     args.out.mkdir(parents=True, exist_ok=False)
@@ -63,6 +74,7 @@ def main():
         initial_hash.update(name.encode())
         initial_hash.update(value.numpy().tobytes())
     config = dict(seed=args.seed, target_sha256=dataset.bound_targets_sha256, schedule_sha256=digest(plan_path),
+                  validation_sha256=validation.bound_targets_sha256,
                   items=[dict(id=name, label=label) for name, _, label in dataset.items],
                   ignored=dataset.skipped, initial_state_sha256=initial_hash.hexdigest(),
                   source_sha256={p.name: digest(p) for p in source_files},
@@ -85,6 +97,8 @@ def main():
         if opt is optimizer:
             update_rates.append(opt.param_groups[0]["lr"])
             scheduler.step()
+            if len(update_rates) % 250 == 0 or len(update_rates) == UPDATES:
+                print(f"Reader update {len(update_rates)}/{UPDATES}", flush=True)
 
     hook = register_optimizer_step_post_hook(advance)
     loader = torch.utils.data.DataLoader(dataset, batch_sampler=planned.tolist(), collate_fn=collate)
@@ -98,6 +112,12 @@ def main():
     torch.save(dict(model=model.state_dict(), opt=optimizer.state_dict(), sched=scheduler.state_dict(),
                     config=config, device=device, loss=loss, executed_learning_rates=update_rates), checkpoint)
     print("Final checkpoint:", checkpoint, digest(checkpoint))
+    validation_loader = torch.utils.data.DataLoader(validation, batch_size=32, collate_fn=collate)
+    exact, count = evaluate(model, validation_loader, device, dump=True)
+    result = dict(exact=exact, n=count, checkpoint_sha256=digest(checkpoint),
+                  validation_sha256=validation.bound_targets_sha256)
+    (args.out / "validation.json").write_text(json.dumps(result, indent=2), encoding="utf-8")
+    print("Frozen validation:", json.dumps(result))
 
 
 if __name__ == "__main__":

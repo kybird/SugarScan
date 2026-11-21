@@ -1,0 +1,215 @@
+{
+  "reviewer": "Codex detector_pool visual review",
+  "source": "review_1.png through review_7.png, positive native-aspect source-box view plus full frame for all three variants",
+  "candidates_sha256": "3a240c44a7e29d630692006f8431a0db66ac72d12460f882ee5b62014241d82d",
+  "approved": [
+    {
+      "index": 0,
+      "observed_value": "274",
+      "bbox_evidence": "In the enlarged source-box pixels I can read 274. The field begins and ends inside the box with all digit strokes visible.",
+      "off_evidence": "The meter remains with small side text and a diagonal reflection; the large target value field has no measurement.",
+      "no_device_evidence": "The whole frame shows detached timer and segment-digit cards; no glucose meter is present."
+    },
+    {
+      "index": 1,
+      "observed_value": "344",
+      "bbox_evidence": "In the enlarged source-box pixels I can read 344. The field begins and ends inside the box with all digit strokes visible.",
+      "off_evidence": "The meter remains with small clock text at right; the large target value field has no measurement.",
+      "no_device_evidence": "The whole frame shows loose barcode or printed strips; no glucose meter is present."
+    },
+    {
+      "index": 3,
+      "observed_value": "279",
+      "bbox_evidence": "In the enlarged source-box pixels I can read 279. The field begins and ends inside the box with all digit strokes visible.",
+      "off_evidence": "The meter remains with small mg/dL text below; the large target value field has no measurement.",
+      "no_device_evidence": "The whole frame shows detached grid strip and background shapes; no glucose meter is present."
+    },
+    {
+      "index": 4,
+      "observed_value": "401",
+      "bbox_evidence": "In the enlarged source-box pixels I can read 401. The field begins and ends inside the box with all digit strokes visible.",
+      "off_evidence": "The meter remains with small mg/dL text at right; the large target value field has no measurement.",
+      "no_device_evidence": "The whole frame shows two loose numeric displays without a meter body; no glucose meter is present."
+    },
+    {
+      "index": 5,
+      "observed_value": "437",
+      "bbox_evidence": "In the enlarged source-box pixels I can read 437. The field begins and ends inside the box with all digit strokes visible.",
+      "off_evidence": "The meter remains with bright reflection with an empty main field; the large target value field has no measurement.",
+      "no_device_evidence": "The whole frame shows detached striped rectangle; no glucose meter is present."
+    },
+    {
+      "index": 6,
+      "observed_value": "108",
+      "bbox_evidence": "In the enlarged source-box pixels I can read 108. The field begins and ends inside the box with all digit strokes visible.",
+      "off_evidence": "The meter remains with small side text on a dark screen; the large target value field has no measurement.",
+      "no_device_evidence": "The whole frame shows stripe patches and dash shapes; no glucose meter is present."
+    },
+    {
+      "index": 7,
+      "observed_value": "578",
+      "bbox_evidence": "In the enlarged source-box pixels I can read 578. The field begins and ends inside the box with all digit strokes visible.",
+      "off_evidence": "The meter remains with triangular reflection and a small top mark; the large target value field has no measurement.",
+      "no_device_evidence": "The whole frame shows loose segmented digit tile; no glucose meter is present."
+    },
+    {
+      "index": 8,
+      "observed_value": "41",
+      "bbox_evidence": "In the enlarged source-box pixels I can read 41. The field begins and ends inside the box with all digit strokes visible.",
+      "off_evidence": "The meter remains with small upper and lower legends; the large target value field has no measurement.",
+      "no_device_evidence": "The whole frame shows only blurred background texture; no glucose meter is present."
+    },
+    {
+      "index": 9,
+      "observed_value": "283",
+      "bbox_evidence": "In the enlarged source-box pixels I can read 283. The field begins and ends inside the box with all digit strokes visible.",
+      "off_evidence": "The meter remains with tiny side legends on a dark display; the large target value field has no measurement.",
+      "no_device_evidence": "The whole frame shows detached diagonal printed strips; no glucose meter is present."
+    },
+    {
+      "index": 11,
+      "observed_value": "207",
+      "bbox_evidence": "In the enlarged source-box pixels I can read 207. The field begins and ends inside the box with all digit strokes visible.",
+      "off_evidence": "The meter remains with small auxiliary legends on a dark display; the large target value field has no measurement.",
+      "no_device_evidence": "The whole frame shows loose text slips and barcode; no glucose meter is present."
+    },
+    {
+      "index": 12,
+      "observed_value": "317",
+      "bbox_evidence": "In the enlarged source-box pixels I can read 317. The field begins and ends inside the box with all digit strokes visible.",
+      "off_evidence": "The meter remains with unit and small clock at the lower edge; the large target value field has no measurement.",
+      "no_device_evidence": "The whole frame shows two loose digit tiles and a polygon; no glucose meter is present."
+    },
+    {
+      "index": 13,
+      "observed_value": "209",
+      "bbox_evidence": "In the enlarged source-box pixels I can read 209. The field begins and ends inside the box with all digit strokes visible.",
+      "off_evidence": "The meter remains with memory and unit legends; the large target value field has no measurement.",
+      "no_device_evidence": "The whole frame shows background shapes only; no glucose meter is present."
+    },
+    {
+      "index": 14,
+      "observed_value": "472",
+      "bbox_evidence": "In the enlarged source-box pixels I can read 472. The field begins and ends inside the box with all digit strokes visible.",
+      "off_evidence": "The meter remains with faint lower auxiliary text; the large target value field has no measurement.",
+      "no_device_evidence": "The whole frame shows two detached numeric-looking cards; no glucose meter is present."
+    },
+    {
+      "index": 16,
+      "observed_value": "201",
+      "bbox_evidence": "In the enlarged source-box pixels I can read 201. The field begins and ends inside the box with all digit strokes visible.",
+      "off_evidence": "The meter remains with small side legends on the dark display; the large target value field has no measurement.",
+      "no_device_evidence": "The whole frame shows detached labels and printed stripe; no glucose meter is present."
+    },
+    {
+      "index": 17,
+      "observed_value": "196",
+      "bbox_evidence": "In the enlarged source-box pixels I can read 196. The field begins and ends inside the box with all digit strokes visible.",
+      "off_evidence": "The meter remains with reflection and small auxiliary markings; the large target value field has no measurement.",
+      "no_device_evidence": "The whole frame shows grid printed on a detached card; no glucose meter is present."
+    },
+    {
+      "index": 18,
+      "observed_value": "477",
+      "bbox_evidence": "In the enlarged source-box pixels I can read 477. The field begins and ends inside the box with all digit strokes visible.",
+      "off_evidence": "The meter remains with small date and unit text at right; the large target value field has no measurement.",
+      "no_device_evidence": "The whole frame shows small detached barcode strip; no glucose meter is present."
+    },
+    {
+      "index": 19,
+      "observed_value": "219",
+      "bbox_evidence": "In the enlarged source-box pixels I can read 219. The field begins and ends inside the box with all digit strokes visible.",
+      "off_evidence": "The meter remains with tiny auxiliary legends; the large target value field has no measurement.",
+      "no_device_evidence": "The whole frame shows a small detached pattern tile; no glucose meter is present."
+    },
+    {
+      "index": 20,
+      "observed_value": "506",
+      "bbox_evidence": "In the enlarged source-box pixels I can read 506. The field begins and ends inside the box with all digit strokes visible.",
+      "off_evidence": "The meter remains with horizontal reflection and upper time text; the large target value field has no measurement.",
+      "no_device_evidence": "The whole frame shows striped patch on a dark rectangle; no glucose meter is present."
+    },
+    {
+      "index": 21,
+      "observed_value": "195",
+      "bbox_evidence": "In the enlarged source-box pixels I can read 195. The field begins and ends inside the box with all digit strokes visible.",
+      "off_evidence": "The meter remains with small right-side legend; the large target value field has no measurement.",
+      "no_device_evidence": "The whole frame shows striped patch on a plain background; no glucose meter is present."
+    },
+    {
+      "index": 22,
+      "observed_value": "177",
+      "bbox_evidence": "In the enlarged source-box pixels I can read 177. The field begins and ends inside the box with all digit strokes visible.",
+      "off_evidence": "The meter remains with small auxiliary text on the dark display; the large target value field has no measurement.",
+      "no_device_evidence": "The whole frame shows loose paper and printed strips; no glucose meter is present."
+    },
+    {
+      "index": 23,
+      "observed_value": "196",
+      "bbox_evidence": "In the enlarged source-box pixels I can read 196. The field begins and ends inside the box with all digit strokes visible.",
+      "off_evidence": "The meter remains with bright triangular reflection; the large target value field has no measurement.",
+      "no_device_evidence": "The whole frame shows detached stripe panel; no glucose meter is present."
+    },
+    {
+      "index": 24,
+      "observed_value": "84",
+      "bbox_evidence": "In the enlarged source-box pixels I can read 84. The field begins and ends inside the box with all digit strokes visible.",
+      "off_evidence": "The meter remains with vertical reflection and a small screen icon; the large target value field has no measurement.",
+      "no_device_evidence": "The whole frame shows small tilted printed tile; no glucose meter is present."
+    },
+    {
+      "index": 25,
+      "observed_value": "81",
+      "bbox_evidence": "In the enlarged source-box pixels I can read 81. The field begins and ends inside the box with all digit strokes visible.",
+      "off_evidence": "The meter remains with faint timestamp and unit text; the large target value field has no measurement.",
+      "no_device_evidence": "The whole frame shows detached digit and time cards; no glucose meter is present."
+    },
+    {
+      "index": 26,
+      "observed_value": "346",
+      "bbox_evidence": "In the enlarged source-box pixels I can read 346. The field begins and ends inside the box with all digit strokes visible.",
+      "off_evidence": "The meter remains with polygon reflection and faint residual marks; the large target value field has no measurement.",
+      "no_device_evidence": "The whole frame shows small detached numeric strip; no glucose meter is present."
+    },
+    {
+      "index": 27,
+      "observed_value": "336",
+      "bbox_evidence": "In the enlarged source-box pixels I can read 336. The field begins and ends inside the box with all digit strokes visible.",
+      "off_evidence": "The meter remains with bright center reflection; the large target value field has no measurement.",
+      "no_device_evidence": "The whole frame shows checker fragments and a frame-like border; no glucose meter is present."
+    },
+    {
+      "index": 28,
+      "observed_value": "452",
+      "bbox_evidence": "In the enlarged source-box pixels I can read 452. The field begins and ends inside the box with all digit strokes visible.",
+      "off_evidence": "The meter remains with small lower caption and screen icon; the large target value field has no measurement.",
+      "no_device_evidence": "The whole frame shows loose single-digit tiles; no glucose meter is present."
+    },
+    {
+      "index": 29,
+      "observed_value": "283",
+      "bbox_evidence": "In the enlarged source-box pixels I can read 283. The field begins and ends inside the box with all digit strokes visible.",
+      "off_evidence": "The meter remains with faint timestamp and reflections; the large target value field has no measurement.",
+      "no_device_evidence": "The whole frame shows striped patches and background contours; no glucose meter is present."
+    },
+    {
+      "index": 30,
+      "observed_value": "588",
+      "bbox_evidence": "In the enlarged source-box pixels I can read 588. The field begins and ends inside the box with all digit strokes visible.",
+      "off_evidence": "The meter remains with small upper clock text; the large target value field has no measurement.",
+      "no_device_evidence": "The whole frame shows loose printed strips and no enclosing meter body; no glucose meter is present."
+    }
+  ],
+  "excluded": [
+    2,
+    10,
+    15,
+    31
+  ],
+  "excluded_reasons": {
+    "2": "Last digit under reflected and noisy region is less clear than the other positions.",
+    "10": "Heavy polygon shadow crosses much of the first digit; complete visible stroke review is uncertain.",
+    "15": "Low signal and noisy right half make the second digit uncertain.",
+    "31": "The review read 13. The final intended digit is not clearly visible through the dark overlay."
+  }
+}

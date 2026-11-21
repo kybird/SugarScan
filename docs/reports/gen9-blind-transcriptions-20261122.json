@@ -1,0 +1,450 @@
+[
+  {
+    "token": "047a35da8a1785d3e1c9",
+    "sha256": "27a7bf3a5010b958dc311f138374991a7e31fc4c270b1a60c7c30e47ad71bc3f",
+    "status": "numeric",
+    "text": "145",
+    "reason": "Full digit sequence is visible in the crop."
+  },
+  {
+    "token": "1291c26154fbdbe56a84",
+    "sha256": "77d946b54a61fba61f5809ecc0c83ef3eeb34e39df54f695a0cf184ed7c9f929",
+    "status": "numeric",
+    "text": "511",
+    "reason": "Full digit sequence is visible in the crop."
+  },
+  {
+    "token": "147437601ca4aaf531cf",
+    "sha256": "8e611419633012d054041b7b968a082b601a93b26fd225ef3a5e8bdb9923ba67",
+    "status": "numeric",
+    "text": "591",
+    "reason": "Full digit sequence is visible in the crop."
+  },
+  {
+    "token": "186ec9922fafe8529a9f",
+    "sha256": "f64f223e6f9107481502ce0ac2c2f222081b1b27c66218d1813081300064d282",
+    "status": "numeric",
+    "text": "529",
+    "reason": "Full digit sequence is visible in the crop."
+  },
+  {
+    "token": "1bb1eec07af774516f09",
+    "sha256": "d6feb764f8e0dbfc13532e5b52288eea18da184be1d831d57ef85209114839c4",
+    "status": "numeric",
+    "text": "450",
+    "reason": "Full digit sequence is visible in the crop."
+  },
+  {
+    "token": "1d39a0c1398308ff11a8",
+    "sha256": "6158683ef8beba24fd931e99e468e36c968861a43f5410489c4fa368561843ec",
+    "status": "ignore",
+    "text": null,
+    "reason": "A dim, partly cut-off bright streak is visible at the bottom. A fragment cannot be excluded."
+  },
+  {
+    "token": "227d367a45d58a57aa6c",
+    "sha256": "d6a6d5e52e9b13e58265c26daabdf811243cac3eb3b7e7ea0a9c147af84c64e8",
+    "status": "numeric",
+    "text": "352",
+    "reason": "Full digit sequence is visible in the crop."
+  },
+  {
+    "token": "2607d8449455ceaedcc7",
+    "sha256": "ba57f6818a8baf663ef0a7480e5a8baff1a92bca6813926bb31c677313109a9e",
+    "status": "blank",
+    "text": null,
+    "reason": "Smooth bright surface and one sloping corner boundary, without segment or code marks."
+  },
+  {
+    "token": "26ce9966c031657b78f4",
+    "sha256": "d5ee9aece24d74a63f96d8c45ef51d222bec06cce80b45f25eb0660407e5b1de",
+    "status": "blank",
+    "text": null,
+    "reason": "Dark broad angular surfaces meet along straight edges. The small tapered highlight is separate from any segment array."
+  },
+  {
+    "token": "2f4e78354f5abe97ceae",
+    "sha256": "cf3a9deba9bc5d7af049d9de2e9d1e3fc3531fb013ba39e2c1eae40f46ac7c1f",
+    "status": "numeric",
+    "text": "480",
+    "reason": "Full digit sequence is visible in the crop."
+  },
+  {
+    "token": "32424367221eeff97083",
+    "sha256": "a41ebbf9e118b597592893166433a8f71df38041c598f6a25377fc2f2012c43a",
+    "status": "numeric",
+    "text": "249",
+    "reason": "Full digit sequence is visible in the crop."
+  },
+  {
+    "token": "3d58183f8c2b23777056",
+    "sha256": "0934ba0dcc2b5fbf77a2c13f0a054aa26233813023b70f09027749cbd9d3383e",
+    "status": "blank",
+    "text": null,
+    "reason": "One dark diagonal rectangle and surrounding smooth surface, without any glyph contours."
+  },
+  {
+    "token": "4135b88dd2e0d3ad4bee",
+    "sha256": "a68de5a696144c26766ab2d82f6e27503e845ca4641e8ec62fc5d4323ef43bf4",
+    "status": "numeric",
+    "text": "579",
+    "reason": "Full digit sequence is visible in the crop."
+  },
+  {
+    "token": "41e4bb939a028dbf45b9",
+    "sha256": "54f2c0d2031457e024b4398e9c1d554aedb2d5bdc8940aeed3a5038c7a3b0f09",
+    "status": "numeric",
+    "text": "92",
+    "reason": "Full digit sequence is visible in the crop."
+  },
+  {
+    "token": "41f4a58f3af0a3ddaa28",
+    "sha256": "3bbe3565615bb449b5059a1f531f85f2688a638271923cffd90bcf19c2346ca5",
+    "status": "numeric",
+    "text": "420",
+    "reason": "Full digit sequence is visible in the crop."
+  },
+  {
+    "token": "42407f7850dab7cb65f6",
+    "sha256": "f051664287872ae46c8bbefcc62053dfa0ad735d5a58f0c300f234ebbd2498c2",
+    "status": "blank",
+    "text": null,
+    "reason": "Smooth illumination gradient with dark frame wedges at the corners. No digit or code contour."
+  },
+  {
+    "token": "436c03dc64a64327bffa",
+    "sha256": "fba7a7b515eef2fbcd2c0d6434e4a060d4131c920f494eacbb6056ade24e3344",
+    "status": "numeric",
+    "text": "504",
+    "reason": "Full digit sequence is visible in the crop."
+  },
+  {
+    "token": "4c1d13c88d61aaefad0f",
+    "sha256": "3ec024965d75118981bd4f21b8eceb074c06c33e7444be3dcec3dbefeace892d",
+    "status": "numeric",
+    "text": "66",
+    "reason": "Full digit sequence is visible in the crop."
+  },
+  {
+    "token": "4eb4c7013e9244379b08",
+    "sha256": "e44b797a74e615dbd03450fdb76d1348a2d2019e0e11ffa3e5eac91068b49840",
+    "status": "numeric",
+    "text": "367",
+    "reason": "Full digit sequence is visible in the crop."
+  },
+  {
+    "token": "53569423fb9af2d862a9",
+    "sha256": "2c7ff904178d78f3a6f5d03889adbdbaeb174171e7adb6b4f102223a028b181e",
+    "status": "numeric",
+    "text": "397",
+    "reason": "Full digit sequence is visible in the crop."
+  },
+  {
+    "token": "5447f4fedfcb852be2f0",
+    "sha256": "63f5717125c48b3b762e21d0cf1ee7dd05aa21e53e50c165c9ed21ce10945f29",
+    "status": "numeric",
+    "text": "230",
+    "reason": "Full digit sequence is visible in the crop."
+  },
+  {
+    "token": "5605ce0b6e48fc3e9edd",
+    "sha256": "2ed63d892d931ec7406699a7cedef3fd041e8499ffaa766da12ce388a8a9cafa",
+    "status": "blank",
+    "text": null,
+    "reason": "Curved dark boundary with broad gradients and shadows across the crop. No glyph contours."
+  },
+  {
+    "token": "5676f9fc36fe8893c697",
+    "sha256": "74bfafdeb7417f6f31e9805374291367d42c174616120ef484d7661092b96e18",
+    "status": "blank",
+    "text": null,
+    "reason": "Smooth bright region bounded by one long diagonal edge. No group of segment-shaped contours."
+  },
+  {
+    "token": "5dbe24d2d10a9582022c",
+    "sha256": "b5688abb55f6c2a64c1b8aa7445951eb84a1f7463a01e725cd6a6a4fa2dbb2fc",
+    "status": "numeric",
+    "text": "225",
+    "reason": "Full digit sequence is visible in the crop."
+  },
+  {
+    "token": "60158e99ec59aa989c5d",
+    "sha256": "8bf8bdf92cd23b1f3d8ba078343fda63eb4df1f19cc8c1e341628a305b3da571",
+    "status": "numeric",
+    "text": "97",
+    "reason": "Full digit sequence is visible in the crop."
+  },
+  {
+    "token": "68ee90c28e45dbb62e71",
+    "sha256": "e94b4361bb4adafbff30f315345518cdec8c5be2c470148617c566ed2abc7fc6",
+    "status": "numeric",
+    "text": "539",
+    "reason": "Full digit sequence is visible in the crop."
+  },
+  {
+    "token": "6996f5b4930bd680d5ab",
+    "sha256": "94d905824191a98c4b740d09bc133106c6ba863563d056f02f8e98146e445f52",
+    "status": "numeric",
+    "text": "302",
+    "reason": "Full digit sequence is visible in the crop."
+  },
+  {
+    "token": "6af3ca476035e51dd722",
+    "sha256": "4fab44d9fa2afbc94276258859037efae7d40ee4a5e2876839958c7beee613a2",
+    "status": "numeric",
+    "text": "203",
+    "reason": "Full digit sequence is visible in the crop."
+  },
+  {
+    "token": "6cded08519ec05ff1808",
+    "sha256": "db58ab23565b8a10ffda6085282c72c930705ebd5e8eeabc27a1504f9d59bd35",
+    "status": "numeric",
+    "text": "65",
+    "reason": "Full digit sequence is visible in the crop."
+  },
+  {
+    "token": "740a91a5dae631a1e480",
+    "sha256": "af078854007cc95dbde96b9b781a9b807e590cf1c420281f31f4c8eb20535b38",
+    "status": "numeric",
+    "text": "445",
+    "reason": "Full digit sequence is visible in the crop."
+  },
+  {
+    "token": "7753775314d530718953",
+    "sha256": "d8bc59f224c8d56511f0c6c1db06f390cc4a8fd4be68cdf512f47bdc8f2f76c1",
+    "status": "numeric",
+    "text": "250",
+    "reason": "Full digit sequence is visible in the crop."
+  },
+  {
+    "token": "7bdf0064ff528c7429de",
+    "sha256": "2d981f8406a1cceace688db9f572b592038959c5ab45f957dfff97e7b90267b0",
+    "status": "numeric",
+    "text": "53",
+    "reason": "Full digit sequence is visible in the crop."
+  },
+  {
+    "token": "7bec74d4a722cc4e0df2",
+    "sha256": "f9013ada8859de4755d4ba61232b66e74d2fc92ac94ba72161e9ba1ccbe65c44",
+    "status": "numeric",
+    "text": "120",
+    "reason": "Full digit sequence is visible in the crop."
+  },
+  {
+    "token": "839e77cc0701854799bc",
+    "sha256": "2bc94b0b55f35126a47445b978b75e436e7a53f47cc61302fbd77f9b1d5c0709",
+    "status": "numeric",
+    "text": "379",
+    "reason": "Full digit sequence is visible in the crop."
+  },
+  {
+    "token": "846788ca0cda66a3522b",
+    "sha256": "f3ab1524b8924165be5c912023e37c7ccca25c1202a3f75379a3aa125ce87c28",
+    "status": "blank",
+    "text": null,
+    "reason": "Uniform dark rectangular region meets a smooth gray surface. The visible edges belong to the region outline."
+  },
+  {
+    "token": "85ea7b68ecf9f1292fac",
+    "sha256": "bd655e50b1097fb09518261e728635c1dcc5d5228a5f44ef7097f802fe081d93",
+    "status": "numeric",
+    "text": "103",
+    "reason": "Full digit sequence is visible in the crop."
+  },
+  {
+    "token": "867cf72fd13b55883383",
+    "sha256": "b332984a122646be2304bf4e3eaffd8d102dcd19325c36e37bdb926a338b056a",
+    "status": "numeric",
+    "text": "339",
+    "reason": "Full digit sequence is visible in the crop."
+  },
+  {
+    "token": "8b36ffbb52a5b40f93c1",
+    "sha256": "7cfd744b98ebce456724165116eed3fe50ee5259dbf51fae540e1a5489c2bed2",
+    "status": "numeric",
+    "text": "198",
+    "reason": "Full digit sequence is visible in the crop."
+  },
+  {
+    "token": "9391581fd17ca0301412",
+    "sha256": "ddd17c4f072b4ca16735635836cbd987e3efb532eab8cedda5d6e74f86a12607",
+    "status": "numeric",
+    "text": "129",
+    "reason": "Full digit sequence is visible in the crop."
+  },
+  {
+    "token": "9b7b62759081a9b0eaef",
+    "sha256": "56fae46da0120bc1021eacbdaac2251dd9e7b64012e07d5aeeef2fbecb90b12c",
+    "status": "numeric",
+    "text": "507",
+    "reason": "Full digit sequence is visible in the crop."
+  },
+  {
+    "token": "9bfa0f04bbdce5a760c5",
+    "sha256": "ffc382f582bc4ebfe2441d60b7efdc1656c21ef96eac748761739d5b25f40782",
+    "status": "numeric",
+    "text": "61",
+    "reason": "Full digit sequence is visible in the crop."
+  },
+  {
+    "token": "a1c0a31b20489e3ca208",
+    "sha256": "5287b19e70809e457eb4d1da671529ffd450b7fac8582e30fe2e4428224b36c6",
+    "status": "numeric",
+    "text": "515",
+    "reason": "Full digit sequence is visible in the crop."
+  },
+  {
+    "token": "a506d753ea069e1b3d30",
+    "sha256": "cadad748ce77ef81c42050943292f10e69569ebe9b1c95e64e07cccbf853ea71",
+    "status": "blank",
+    "text": null,
+    "reason": "Broad pale diagonal streaks soften into the smooth background. No discrete segment-shaped contours."
+  },
+  {
+    "token": "a65fadd90b1741e8d915",
+    "sha256": "6dc5c2c6ccbd4fcf878f21525aff6ff12d1e15f8bff6d199d21f22080a97a555",
+    "status": "numeric",
+    "text": "539",
+    "reason": "Full digit sequence is visible in the crop."
+  },
+  {
+    "token": "ac27916a169b76917ab5",
+    "sha256": "b99c488d2da4e6f39a3b5ea701d0d5f5e3efd3c1988d0dd6f789bada9b6c6e88",
+    "status": "numeric",
+    "text": "295",
+    "reason": "Full digit sequence is visible in the crop."
+  },
+  {
+    "token": "ba367c563a47e9a35c1a",
+    "sha256": "6e3504d802eebbfc359b014202df5aaea2813534a7ce5d9241c8cf0242534f14",
+    "status": "numeric",
+    "text": "531",
+    "reason": "Full digit sequence is visible in the crop."
+  },
+  {
+    "token": "bba1e2a7fe61588e51a9",
+    "sha256": "881196b7983cd2356d363569b5777aba031511170a06882c9f4118dfffe5bc82",
+    "status": "ignore",
+    "text": null,
+    "reason": "Very faint groups of segment-shaped contours are visible in the noisy panel. Their values and active state are uncertain."
+  },
+  {
+    "token": "bc8f5b7db96e3b70b816",
+    "sha256": "654a954bf52ae10a5b166c388d1e7a6e2a2677ef743e82f012eb876d6a46db55",
+    "status": "blank",
+    "text": null,
+    "reason": "Smooth diffuse illumination variation and blur, with no discrete glyph components or organized segment pattern."
+  },
+  {
+    "token": "be641d8934dd08276a1d",
+    "sha256": "f58042210bb1fcb9a1c6ff4deaaef8db5ab5e407a0c6acb5d13eafc2a7747b39",
+    "status": "numeric",
+    "text": "450",
+    "reason": "Full digit sequence is visible in the crop."
+  },
+  {
+    "token": "c0393cbec19a08aca9d1",
+    "sha256": "4bc362b570e45d87d1c0308a809a174ed482adaa38ae23b1706490556b988d00",
+    "status": "blank",
+    "text": null,
+    "reason": "Dark plane bounded at its upper corners, with only smooth tonal variation. No digit or code contours."
+  },
+  {
+    "token": "c4e2a51c7a784f5f9e4e",
+    "sha256": "f4b15dd99c1130faaab323582aa51984e7c5452b01948c8c0928a6f9cb4dd5d1",
+    "status": "numeric",
+    "text": "72",
+    "reason": "Two bright active glyphs read 72. The preceding segment array is uniformly much dimmer."
+  },
+  {
+    "token": "c734ae57b85898fa2502",
+    "sha256": "3adcfa98e5d55660cc5c14d3733b2206ca0226826667637a269ec1c3d3cdd2a2",
+    "status": "numeric",
+    "text": "479",
+    "reason": "Full digit sequence is visible in the crop."
+  },
+  {
+    "token": "c7526966cbbfb0443707",
+    "sha256": "73df26c959beebab6f5273f6b83d3a060a9bff2d06dca82ea5bec414d8c3822d",
+    "status": "numeric",
+    "text": "170",
+    "reason": "Full digit sequence is visible in the crop."
+  },
+  {
+    "token": "cec3b7f9806c9dfd7d84",
+    "sha256": "646435eb68606c74e8503859ca5884ac9dac1ec7cb57a582b7ec25e189448c4e",
+    "status": "blank",
+    "text": null,
+    "reason": "A single broad dark circle and a smooth surrounding surface. No segment or code contours."
+  },
+  {
+    "token": "d1188d3cdc9b258e310a",
+    "sha256": "d895c5b869a86c7c6e5af5d7ec47f0e3a08d0268260f5cfc15403ceff7ec7959",
+    "status": "numeric",
+    "text": "590",
+    "reason": "Full digit sequence is visible in the crop."
+  },
+  {
+    "token": "d1fc58b71bba471ba282",
+    "sha256": "8d82665725fbcb1bc7bb04f9b921c11575c45dd6e013499b0239c0c8e3c15cc2",
+    "status": "blank",
+    "text": null,
+    "reason": "Smooth light field bounded at right, with a small indicator fragment at the top edge. No digit or code sequence."
+  },
+  {
+    "token": "d56c38a898698749042d",
+    "sha256": "bb75c9a0e0e18d1c1aeda08a1ef72c7ac351902421884e7ae2f9d2bf583bd4d4",
+    "status": "blank",
+    "text": null,
+    "reason": "A large light circular region and its outline. No digit or code contours."
+  },
+  {
+    "token": "d67f2f974f8239130bb1",
+    "sha256": "22434fddfd3d8c877c2169418ae3d0071e1372c4e216be3d5051345abb271fa7",
+    "status": "numeric",
+    "text": "195",
+    "reason": "Full digit sequence is visible in the crop."
+  },
+  {
+    "token": "dde18a701f9211d4cc88",
+    "sha256": "501f367f0e9437a51a1b2feaee4a97f52c1b851eb346fde8f6f8791e5359496f",
+    "status": "blank",
+    "text": null,
+    "reason": "Soft irregular shading between straight frame boundaries. No discrete glyph edges or segment sequence."
+  },
+  {
+    "token": "e3004af9eb2510e96f27",
+    "sha256": "b204954a33af65e2dd994f9366d3c59690df231ab4e08089ddb88b84c0c321d0",
+    "status": "numeric",
+    "text": "41",
+    "reason": "Full digit sequence is visible in the crop."
+  },
+  {
+    "token": "e55f57d9c6c83a1d35ed",
+    "sha256": "f70f524fde48e6b6606f85d3e44ed8dbdc346f8a2499873b7f3a4b5ec04d1324",
+    "status": "numeric",
+    "text": "492",
+    "reason": "Full digit sequence is visible in the crop."
+  },
+  {
+    "token": "e5d79591f30e7131b1e6",
+    "sha256": "9efdee0d9a5bf8ae094a8262cd29c2a1c4d670be7d12d61824ba22ee2e0f3a77",
+    "status": "numeric",
+    "text": "200",
+    "reason": "Full digit sequence is visible in the crop."
+  },
+  {
+    "token": "f2365a72286fd59537e3",
+    "sha256": "c5c1049744fbf44dcf289df12ff577662ba5f096758c05bd7e3a2020d7bd8eac",
+    "status": "ignore",
+    "text": null,
+    "reason": "The center glyph lacks a clearly visible upper-left segment, so the full number is uncertain."
+  },
+  {
+    "token": "f4685ffa921128558ee9",
+    "sha256": "87373f214c252e4bbc1a3a6c383a5f5800d24bd84414a6335ad4135ebcc938a7",
+    "status": "blank",
+    "text": null,
+    "reason": "Smooth dark panel with a corner reflection and a visible unit mark. No digit or code strokes in the display field."
+  }
+]

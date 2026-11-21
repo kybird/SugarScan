@@ -8,6 +8,7 @@ import cv2
 import numpy as np
 import torch
 from reader_crnn import BandCrops, collate
+from export_gen9_reader_targets import export
 
 
 def digest(path):
@@ -71,3 +72,28 @@ class BoundCropsTest(unittest.TestCase):
         (self.root/"bound_targets_v2.jsonl").rename(self.root/"targets_v2.jsonl")
         with self.assertRaisesRegex(ValueError,"raw v2"):
             BandCrops(self.root)
+
+    def test_individual_review_export_keeps_splits_and_rechecks_seal(self):
+        evidence = self.rows[0]["target_evidence"]
+        base = dict(id="train-image", scene_group_id="train-scene", split="train",
+                    source_negative_name=None, source_path=evidence["image_path"],
+                    source_sha256=evidence["image_sha256"], actual_pred_box=[0, 0, 144, 96],
+                    crop_path=evidence["crop_path"], crop_sha256=evidence["crop_sha256"],
+                    tensor_path=evidence["tensor_path"], tensor_file_sha256=evidence["tensor_file_sha256"],
+                    tensor_sha256=evidence["tensor_sha256"], token="sealA", reader_target_kind="numeric",
+                    reader_label="41", reason="reviewed")
+        other = dict(base, id="val-image", scene_group_id="val-scene", split="val", token="sealB",
+                     source_negative_name="no_device", reader_target_kind="blank", reader_label="")
+        review = self.root/"review.json"
+        review.write_text("[]", encoding="utf-8")
+        source = self.root/"joined.json"
+        source.write_text(json.dumps(dict(targets=[base,other],counts={"numeric":1,"blank":1},
+                                         review_seals=[dict(path=str(review),sha256=digest(review))])),
+                          encoding="utf-8")
+        out = self.root/"export"
+        export(source, out)
+        self.assertEqual(BandCrops(out/"train")[0][-1],"41")
+        self.assertEqual(BandCrops(out/"val")[0][-1],"")
+        review.write_text("[{}]", encoding="utf-8")
+        with self.assertRaisesRegex(ValueError, "seals"):
+            BandCrops(out/"train")
