@@ -114,3 +114,11 @@ pass로 위조해도 재계산이 거부한다. 원본 manifest 불변, 모든 �
 배경/warp, training jitter·blur·crop 교체에 승인을 전이하지 않는다. 그런 변경은
 최종 입력을 다시 인증하거나 ignore로 남긴다. 별도 합성 학습 효과와 실촬 전체
 양성 분모의 정답 확정률, 실기기 성능은 후속 실험의 판정 대상이다.
+
+## 후속 소스 재현 보완
+
+detector v2 소비 통합으로 현재 train_band.py가 바뀌었다. 위 과거 cohort 재현에는
+생성 당시 정본4파일을 보존한 `--source-root assets_dev/train/_diag/controlled_reference_frozen_sources_20261121`을
+명시한다. 현재 source drift는 그대로 거부하며 certificate의 hash를 고치지 않는다.
+재현 명령·실제 재실행 결과와 archive/checkpoint 변조 검사는
+`detector-v2-consumer-integration-20261121.md`에 기록했다. 원래 manifest/sidecar는 보존한다.

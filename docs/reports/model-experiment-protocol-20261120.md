@@ -175,9 +175,13 @@ best는 독립 합성검증 규칙으로만 선택한다. warm start는 별도 �
 - `run_reader_weight_lab`의 배치는 전체 pool permutation을128개씩 자르므로
   양·blank 수가 고정 슬롯이 아니고 마지막 배치도 작아질 수 있다. 과거 손실가중치
   실험의 재현자로 남기며 새96+32 사전등록 실행기로 그대로 사용하지 않는다.
-- `CocoBand`는 COCO box가 있으면 양성이고, 없을 때 legacy has_band=0만 음성으로
-  받는다. detector ignore를 빈 annotation으로 내보내 음성화하지 않는다. 새 detector
-  경로는 v2 positive/negative만 별도 view에 포함하고 ignore는 손실에서 제외해야 한다.
+- 기존 `CocoBand` legacy 분기는 COCO box가 있으면 양성이고, 없을 때 has_band=0만
+  음성으로 받았다. 후속 `detector_v2_inputs.py` 통합은 실제 targets_v2.jsonl을
+  ID·PNG hash·실제크기에 묶고 positive는 sidecar box만 사용한다. negative는 명시
+  타깃일 때만 포함하고 ignore는 제외한다. versioned manifest의 sidecar 부재도
+  legacy로 우회하지 않는다. 실제 생성 코퍼스6장에서 positive1/negative2/ignore3과
+  mixed batch·assignment까지 확인했다(`detector-v2-consumer-integration-20261121.md`).
+  이 통합은 장면분리/검수 pool이나 Dref 학습의 완료가 아니다.
 
 루트의 `certified_reader_inputs.py`와 `BandCrops`의 새 bound-target 분기를 독립적으로
 읽고 `python -B -m unittest test_certified_reader_inputs`를 실행해4tests OK를 확인했다.

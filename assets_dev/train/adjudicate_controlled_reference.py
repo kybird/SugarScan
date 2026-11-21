@@ -10,17 +10,20 @@ import hashlib
 import json
 from pathlib import Path
 import re
+import types
 
 import cv2
 import numpy as np
-
-from controlled_reference_check import certify, digest
 
 HERE = Path(__file__).resolve().parent
 
 
 def sha(path):
     return hashlib.sha256(Path(path).read_bytes()).hexdigest()
+
+
+def digest(array):
+    return hashlib.sha256(np.ascontiguousarray(array).tobytes()).hexdigest()
 
 
 def load(path):
@@ -60,7 +63,7 @@ def blind_index(root):
     return rows
 
 
-def adjudicate(canonical, blind, reviews, source_root=HERE):
+def adjudicate(canonical, blind, reviews, source_root=HERE, detector_checkpoint=None):
     """Pure adjudication, with reviewed seals supplied out of band by the caller.
 
     Structural/binding errors abort the run. Review mismatch/ambiguity quarantines
@@ -92,7 +95,17 @@ def adjudicate(canonical, blind, reviews, source_root=HERE):
     require(set(sources) == {"controlled_reference.py", "controlled_reference_check.py",
                              "band_net.py", "train_band.py"}, "source provenance incomplete")
     require(all(sha(source_root / n) == h for n, h in sources.items()), "source hash drift")
-    require(sha(source_root / "band_out" / "ps10b_det_neg25.pt") ==
+    # Execute the hash-verified historical checker, rather than using a changed
+    # current implementation while merely reporting the historical source hash.
+    checker_path=source_root/"controlled_reference_check.py"
+    checker_bytes=checker_path.read_bytes()
+    require(hashlib.sha256(checker_bytes).hexdigest()==sources["controlled_reference_check.py"],
+            "historical checker source changed before execution")
+    checker=types.ModuleType("frozen_reference_checker")
+    checker.__file__=str(checker_path.resolve())
+    exec(compile(checker_bytes,str(checker_path),"exec"),checker.__dict__)
+    checkpoint = Path(detector_checkpoint) if detector_checkpoint is not None else HERE/"band_out/ps10b_det_neg25.pt"
+    require(sha(checkpoint) ==
             summary["detector_checkpoint_sha256"], "frozen detector checkpoint hash drift")
     require(reviews, "at least one sealed independent blind review required")
     seals, reviewer_maps = [], []
@@ -151,7 +164,7 @@ def adjudicate(canonical, blind, reviews, source_root=HERE):
         certpath = canonical / "certificates" / (identifier + ".json")
         valid, reason, certhash = False, None, None
         try:
-            recomputed = certify(plan, image, crop, row["actual_pred_box"])
+            recomputed = checker.certify(plan, image, crop, row["actual_pred_box"])
             require(row["construction_status"] == "pass", "row was not construction-certified")
             cert = load(certpath)
             require(all(cert.get(n) == v for n, v in recomputed.items()), "certificate recomputation mismatch")
@@ -193,8 +206,11 @@ def adjudicate(canonical, blind, reviews, source_root=HERE):
         targets.append(row)
     require(sha(canonical/"manifest.jsonl") == pending_hash, "pending manifest changed during adjudication")
     require(all(sha(source_root/n) == h for n,h in sources.items()), "source changed during adjudication")
+    require(sha(checkpoint)==summary["detector_checkpoint_sha256"], "checkpoint changed during adjudication")
     require(all(sha(s["path"]) == s["sha256"] for s in seals), "review changed during adjudication")
     report = dict(schema_version=1, rows=len(rows), reviewer_count=len(seals), review_seals=seals,
+        source_root=str(source_root.resolve()), source_hashes=sources,
+        detector_checkpoint=str(checkpoint.resolve()), detector_checkpoint_sha256=sha(checkpoint),
         pending_manifest_sha256=pending_hash, canonical=str(canonical.resolve()), blind=str(blind.resolve()),
         input_hashes={n:sha(canonical/n) for n in ("plan.json","blind_key.json","blind_manifest.json","summary.json")},
         approved_layers=[k for k,v in approved.items() if v],
@@ -237,12 +253,16 @@ def main():
     ap.add_argument("--blind",type=Path,required=True)
     ap.add_argument("--review",action="append",required=True,help="REVIEWER=FILE=SEALED_SHA256")
     ap.add_argument("--out",type=Path,required=True)
+    ap.add_argument("--source-root",type=Path,default=HERE,
+                    help="hash-verified generation-time source archive; default current source")
+    ap.add_argument("--detector-checkpoint",type=Path,default=None,
+                    help="historical checkpoint file, still checked against cohort hash")
     args=ap.parse_args()
     reviews=[]
     for spec in args.review:
         reviewer,path,sealed_hash=spec.split("=",2)
         reviews.append((reviewer,Path(path),sealed_hash))
-    targets,report,tensors=adjudicate(args.canonical,args.blind,reviews)
+    targets,report,tensors=adjudicate(args.canonical,args.blind,reviews,args.source_root,args.detector_checkpoint)
     write_result(args.out,targets,report,tensors)
     print(json.dumps({k:report[k] for k in ("rows","reviewer_count","approved_layers","quarantined_layers","certificate_valid","numeric","ignored","bound_targets_sha256")},indent=2))
 

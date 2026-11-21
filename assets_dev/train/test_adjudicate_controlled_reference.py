@@ -14,13 +14,14 @@ from adjudicate_controlled_reference import adjudicate, load, sha, write_result,
 CANONICAL = HERE/"_diag/controlled_reference_20261121"
 BLIND = HERE/"_diag/controlled_reference_20261121_v1_final"
 SEAL = "b9aaf1ab109dd8f69cb362a8456feab493fe8d7318d59a51bfeb369755f811cd"
+SOURCES = HERE/"_diag/controlled_reference_frozen_sources_20261121"
 
 
 def save(path, value):
     path.write_text(json.dumps(value,indent=2),encoding="utf-8")
 
 
-@unittest.skipUnless(CANONICAL.is_dir() and (BLIND/"blind_transcriptions_b.json").is_file(),
+@unittest.skipUnless(CANONICAL.is_dir() and SOURCES.is_dir() and (BLIND/"blind_transcriptions_b.json").is_file(),
                      "requires explicit frozen controlled-reference cohort and sealed B review")
 class AdjudicatorTests(unittest.TestCase):
     def setUp(self):
@@ -40,7 +41,7 @@ class AdjudicatorTests(unittest.TestCase):
         self.seal = SEAL
 
     def run_audit(self):
-        return adjudicate(self.c,self.b,[("B",self.review,self.seal)])
+        return adjudicate(self.c,self.b,[("B",self.review,self.seal)],source_root=SOURCES)
 
     def mutate_review(self, fn):
         review = load(self.review); fn(review); save(self.review,review)
@@ -158,9 +159,23 @@ class AdjudicatorTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError,"target contract"):self.run_audit()
 
     def test_duplicate_reviewer_and_empty_review_abort(self):
-        with self.assertRaisesRegex(ValueError,"at least one"):adjudicate(self.c,self.b,[])
+        with self.assertRaisesRegex(ValueError,"at least one"):adjudicate(self.c,self.b,[],source_root=SOURCES)
         with self.assertRaisesRegex(ValueError,"duplicate reviewer"):
-            adjudicate(self.c,self.b,[("B",self.review,self.seal),("B",self.review,self.seal)])
+            adjudicate(self.c,self.b,[("B",self.review,self.seal),("B",self.review,self.seal)],source_root=SOURCES)
+
+    def test_current_source_drift_is_not_hidden_by_archived_sources(self):
+        with self.assertRaisesRegex(ValueError,"source hash drift"):
+            adjudicate(self.c,self.b,[("B",self.review,self.seal)])
+        self.assertEqual(self.run_audit()[1]["numeric"],5)
+        archive=self.root/"tampered_sources";shutil.copytree(SOURCES,archive)
+        p=archive/"controlled_reference_check.py";p.write_bytes(p.read_bytes()+b"\n# changed\n")
+        with self.assertRaisesRegex(ValueError,"source hash drift"):
+            adjudicate(self.c,self.b,[("B",self.review,self.seal)],source_root=archive)
+
+    def test_wrong_checkpoint_is_rejected_with_historical_sources(self):
+        p=self.root/"bad.pt";p.write_bytes(b"not the frozen checkpoint")
+        with self.assertRaisesRegex(ValueError,"checkpoint hash drift"):
+            adjudicate(self.c,self.b,[("B",self.review,self.seal)],source_root=SOURCES,detector_checkpoint=p)
 
 
 if __name__=="__main__":unittest.main()

@@ -61,8 +61,13 @@ class CocoBand(Dataset):
                  scale_min=0.55, include_neg=False):
         root = Path(root)
         j = json.loads((root / "annotations" / ann).read_text(encoding="utf-8"))
-        by = {a["image_id"]: a["bbox"] for a in j["annotations"]}
         split = "val2017" if "val" in ann else "train2017"
+        from detector_v2_inputs import load_detector_targets
+        v2_targets = load_detector_targets(root, j["images"], split)
+        by = ({a["image_id"]: a["bbox"] for a in j["annotations"]}
+              if v2_targets is None else {})
+        self.target_schema_version = 2 if v2_targets is not None else None
+        self.ignored_count = 0
         # 명시적 음성(2026-11-15 거절 학습, 설계 §3) — 상자 없는 이미지는
         # 매니페스트의 has_band=0 표기로만 받는다. 표기 없이 상자가 없으면
         # 라벨 누락 데이터다: 조용히 건너뛰는 구판 동작은 음성 학습을 죽이는
@@ -77,6 +82,19 @@ class CocoBand(Dataset):
         self.neg_idx = []
         for im in j["images"]:
             path = str(root / split / im["file_name"])
+            if v2_targets is not None:
+                kind, bound_box = v2_targets[im["file_name"]]
+                if kind == "ignore":
+                    self.ignored_count += 1
+                    continue
+                if kind == "negative":
+                    if include_neg:
+                        self.items.append((path, None))
+                        self.neg_idx.append(len(self.items)-1)
+                    continue
+                self.items.append((path,bound_box))
+                self.pos_idx.append(len(self.items)-1)
+                continue
             b = by.get(im["id"])
             if b is None:
                 if (man is not None
@@ -397,6 +415,8 @@ def run(args):
                   include_neg=args.neg_ratio > 0)
     if not 0.0 <= args.neg_ratio <= 1.0:
         raise SystemExit(f"--neg-ratio 는 0..1 이어야 한다: {args.neg_ratio}")
+    if not ds.pos_idx:
+        raise SystemExit("학습용 검출 양성이 없다 — detector ignore/negative를 양성으로 대체하지 않는다")
     if args.neg_ratio > 0 and not ds.neg_idx:
         raise SystemExit("--neg-ratio > 0 인데 음성(매니페스트 has_band=0)이 "
                          "데이터에 없다 — 세트를 확인하라(설계 §3)")
