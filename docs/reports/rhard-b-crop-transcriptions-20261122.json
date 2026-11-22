@@ -1,0 +1,142 @@
+[
+  {
+    "token": "0074a9a13056a88ccfee",
+    "sha256": "4ce01b5477a4431a2fbc2dd56d6abfb0a25aeac630667316a9322c4d6fdc074f",
+    "status": "ignore",
+    "text": null,
+    "reason": "바깥 모서리의 일부 글자 획만 남아 전체 판독 내용 불명"
+  },
+  {
+    "token": "00a444dac6c72ed7dab3",
+    "sha256": "7f56a686bb2fe738bebd55745df51c3063c649e21ff256f1cc0be924644599f4",
+    "status": "ignore",
+    "text": null,
+    "reason": "시각 숫자 18:29가 보임"
+  },
+  {
+    "token": "263d7dc9bd8fad92e504",
+    "sha256": "ff707be626ddc5e0995a01b8a83036312343054130e31003d7bc847ef70951fb",
+    "status": "blank",
+    "text": null,
+    "reason": "바코드와 영문 제품 글자만 보이고 숫자열 없음"
+  },
+  {
+    "token": "327360a0af3115b9ec4e",
+    "sha256": "4fd1f1497ff43e6ec97c7efea1fd121e10b1ffec869ea9324f4b73448d5c4c3c",
+    "status": "blank",
+    "text": null,
+    "reason": "촘촘한 격자와 줄무늬만 보이고 숫자열 없음"
+  },
+  {
+    "token": "36cf0a97e1f88c2722c4",
+    "sha256": "f47569c50c30200268589119386ae3514c7de28cc9160eaf6e3867fbaf0e080f",
+    "status": "ignore",
+    "text": null,
+    "reason": "완전한 숫자 32와 뒤쪽 부분 표기가 보임"
+  },
+  {
+    "token": "502a0759dfa1aefb64a0",
+    "sha256": "d51e216a82ae1b42311539e08b80ce33812a1485eb0cd9abea1fdccc5201e6a3",
+    "status": "blank",
+    "text": null,
+    "reason": "바코드 선만 보이고 숫자열 없음"
+  },
+  {
+    "token": "529a733494d90492a92e",
+    "sha256": "4abd1f76935c8dbed6d46cdfbffaed52fcfa187af472c03a1982b6794aab2843",
+    "status": "blank",
+    "text": null,
+    "reason": "명암 경계와 표면 잡음만 보이고 숫자열 없음"
+  },
+  {
+    "token": "57045a35ab407830ac01",
+    "sha256": "11ac393ae35f092c569762fcd71da0f5581c29ba4d692f8e6c68660059881f06",
+    "status": "blank",
+    "text": null,
+    "reason": "불규칙한 흑백 덩어리와 줄무늬만 보이고 숫자열 없음"
+  },
+  {
+    "token": "6affc824789676f6ea85",
+    "sha256": "2e72b2655a05c23a41635a8244e98509965c52f6fad60734091683c385790a47",
+    "status": "blank",
+    "text": null,
+    "reason": "명암 경계와 표면 잡음만 보이고 숫자열 없음"
+  },
+  {
+    "token": "73b06661c9b0f699002a",
+    "sha256": "573ebef850ad725f577cb6abbd21d11e1b92064c145ed5def137b3dbf09a8f05",
+    "status": "blank",
+    "text": null,
+    "reason": "직사각형 모자이크 격자만 보이고 숫자열 없음"
+  },
+  {
+    "token": "83b123e51cdd0ffcf0c8",
+    "sha256": "1aa28146609cff4c190b5c1f5c75ef5f2b549c083016688743cb4a3c8e44fa63",
+    "status": "blank",
+    "text": null,
+    "reason": "명암 경계와 표면 잡음만 보이고 숫자열 없음"
+  },
+  {
+    "token": "8dc54e9480b7e53c3f4f",
+    "sha256": "46ed9556cdc54d123d8871b509d037af4cc1dbdc7ab6755659c2b4995ee2b38f",
+    "status": "blank",
+    "text": null,
+    "reason": "명암 경계와 표면 잡음만 보이고 숫자열 없음"
+  },
+  {
+    "token": "994d870a5894deeb35f8",
+    "sha256": "cca6803333866960006615887025c20656d2bf6c988dbce383e408374fcc9a81",
+    "status": "blank",
+    "text": null,
+    "reason": "명암 경계와 표면 잡음만 보이고 숫자열 없음"
+  },
+  {
+    "token": "a9ba3aa3832136ae4600",
+    "sha256": "3d4a2370e7365befcdc3247b28e884a98d313a6453b9e5cf9edf9c3e16b0e629",
+    "status": "blank",
+    "text": null,
+    "reason": "명암 경계와 표면 잡음만 보이고 숫자열 없음"
+  },
+  {
+    "token": "afdd088c2d522176a727",
+    "sha256": "315fc094ebc13ba3076603588730e6c50f354b1bb673d3b2f5e14b303bd4d0a4",
+    "status": "blank",
+    "text": null,
+    "reason": "촘촘한 격자만 보이고 숫자열 없음"
+  },
+  {
+    "token": "c4834a7a982faaefb005",
+    "sha256": "b0079a53193ea425ca6c01c27cf794e6322f3e852c4b9601ae364efca856191f",
+    "status": "blank",
+    "text": null,
+    "reason": "명암 경계와 표면 잡음만 보이고 숫자열 없음"
+  },
+  {
+    "token": "cda1ea6eee1b7e9f4ced",
+    "sha256": "84fd1f108e48b84798c63cd3a9a6eddb222c5776eeb82d132727a035ab3004e3",
+    "status": "blank",
+    "text": null,
+    "reason": "명암 경계와 표면 잡음만 보이고 숫자열 없음"
+  },
+  {
+    "token": "dd00e41935aa39e6b036",
+    "sha256": "ed805b86729bc07fcd02e669398a6f62f752f5f01df7d5a4828af4c464dee6ae",
+    "status": "blank",
+    "text": null,
+    "reason": "명암 경계와 표면 잡음만 보이고 숫자열 없음"
+  },
+  {
+    "token": "e9e84cc72828a1e78c5f",
+    "sha256": "76e1e06e030bc02a146173673c8f467e86582d4d49e1fde234930eb9600ff6c4",
+    "status": "blank",
+    "text": null,
+    "reason": "일렬로 반복된 줄무늬만 보이고 숫자열 없음"
+  },
+  {
+    "token": "f2449a2c65cf44e89d86",
+    "sha256": "bbc189dbce1c111ed72dd50dd01669b161c6d6d5cd067c0e4e38d6a0fcc1131b",
+    "status": "ignore",
+    "text": null,
+    "reason": "숫자 8:00이 보임"
+  }
+]

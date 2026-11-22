@@ -104,3 +104,26 @@ classify/conf_of/reader 구현까지 재현할 때는 canonical baseline-lock과
 | 학습 타깃과 실제 리더 픽셀 | 별도 합성 크롭 64개 전사에서 10개 예측값 불일치. 8층 중 1층이 전사 검증을 통과하고 실제 픽셀 인증까지 통과한 5개를 승인 | 현재 승인 범위는 해당 두 자리 층의 정확한 픽셀 5개 |
 
 [원사진 방향과 회전 학습](orientation-axis-20261121.md) · [고정 상자 실험](fixed-box-crop-orientation-20261121.md) · [합성 타깃 블라인드 판정](controlled-reference-adjudication-20261121.md)
+
+## 2026-11-22 개발 평가에서 99%까지 남은 단계
+
+지원 범위 실촬 전체에서 정답을 확정한 비율을 목표로 한다. 값 라벨이 있는
+DC238 207장에 적용하면 205장을 맞혀야 한다. 기존 B640은 178장을 리더에
+보냈다. 리더가 이 전부를 정확히 확정하더라도 27장이 부족하다. 검출 탈락
+29장 중 면적만 19장, 점수만 7장, 둘 다 3장이었다. 리더에 도달한 178장
+중에는 정답 확정 116장, 오답 확정 4장, 미확정 58장이 있었다. 이 가운데
+미확정 21개는 이미 원문 숫자가 맞았고 확신도에서 막혔다. 자동으로 문턱을
+낮추면 이 층의 틀린 판독 17개도 같은 경로에 놓인다.
+
+```powershell
+$p = 'C:/Users/admin/miniconda3/envs/melotts/python.exe'
+$d = 'assets_dev/train/_diag'
+& $p -B assets_dev/train/audit_recognition_ceiling.py --input "$d/stack_diagnosis_20261120_canonical/B640__B_best.json" --out "$d/dc238_ceiling_20261122.json"
+```
+
+합성 원경 10쌍에서도 면적 기준이 리더 도달을 제한했다. CODE는 공통
+source box에서 정상과 동일한 픽셀을 만들 수 있었다. 고유 숫자 크롭 36개를
+반복한 리더는 검증 10장과 실촬 207장에서 세 시드 모두 정답이 없었다.
+다음 비교에는 실제 운용 크기에 맞는 숫자 영역과 독립 합성 검증에서 판독되는
+훈련 집합이 필요하다. [원경 짝실험](far-reader-pair-audit-20261122.md) ·
+[CODE 문맥](dcontext-pool-20261122.md) · [리더 세 시드](certified-reader-training-20261122.md)

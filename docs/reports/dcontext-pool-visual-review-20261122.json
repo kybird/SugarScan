@@ -1,0 +1,104 @@
+{
+  "reviewer": "Codex detector_pool visual review",
+  "plan_sha256": "dd2dbcd7b55ae7684385b2a26d9174984b8a7e2c70bd044c7f618729eb196e55",
+  "source": "Native full CODE frames and numbered comparison sheets with normal full frame and actual band crops; no model prediction.",
+  "observations": [
+    {
+      "index": 0,
+      "normal_value": "179",
+      "code_value": "179",
+      "code_text": "CODE",
+      "normal_strokes_inside_box": true,
+      "reason": "Both values read 179. CODE is printed immediately below the final digit and the normal full band excludes no digit stroke."
+    },
+    {
+      "index": 1,
+      "normal_value": "107",
+      "code_value": "107",
+      "code_text": "CODE",
+      "normal_strokes_inside_box": true,
+      "reason": "Both values read 107. CODE is below the last digit and remains distinct across the bright streak; the band encloses all three digits."
+    },
+    {
+      "index": 2,
+      "normal_value": "97",
+      "code_value": "97",
+      "code_text": "CODE",
+      "normal_strokes_inside_box": true,
+      "reason": "Both values read 97. CODE is clearly in the right column, separate from the clock, date and M."
+    },
+    {
+      "index": 3,
+      "normal_value": "423",
+      "code_value": "423",
+      "code_text": "CODE",
+      "normal_strokes_inside_box": true,
+      "reason": "Both values read 423 despite the diagonal shadow, including the faint top of the middle digit. CODE is above the 3."
+    },
+    {
+      "index": 4,
+      "normal_value": "439",
+      "code_value": "439",
+      "code_text": "CODE",
+      "normal_strokes_inside_box": true,
+      "reason": "Both values read 439. CODE is in the open space on the right above M."
+    },
+    {
+      "index": 5,
+      "normal_value": "59",
+      "code_value": "59",
+      "code_text": "CODE",
+      "normal_strokes_inside_box": true,
+      "reason": "Both values read 59 on the native dark LCD. The thin CODE label to the right of the 9 is clear in the native full frame."
+    },
+    {
+      "index": 6,
+      "normal_value": "432",
+      "code_value": "432",
+      "code_text": "CODE",
+      "normal_strokes_inside_box": true,
+      "reason": "Both values read 432 on the bright screen. Native CODE is below the date at right."
+    },
+    {
+      "index": 7,
+      "normal_value": "582",
+      "code_value": "582",
+      "code_text": "CODE",
+      "normal_strokes_inside_box": true,
+      "reason": "Both values read 582. The native display has a legible CODE under the time on the right."
+    },
+    {
+      "index": 8,
+      "normal_value": "593",
+      "code_value": "593",
+      "code_text": "CODE",
+      "normal_strokes_inside_box": true,
+      "reason": "Both values read 593. CODE is separate from the date and time in the right column."
+    },
+    {
+      "index": 9,
+      "normal_value": "222",
+      "code_value": "222",
+      "code_text": "CODE",
+      "normal_strokes_inside_box": true,
+      "reason": "Both values read 222. CODE is visible beneath the right-side date despite the rotation."
+    },
+    {
+      "index": 10,
+      "normal_value": "412",
+      "code_value": "412",
+      "code_text": "CODE",
+      "normal_strokes_inside_box": true,
+      "reason": "Both values read 412. CODE appears to the right near the reflection edge, outside the numeric field."
+    },
+    {
+      "index": 11,
+      "normal_value": "35",
+      "code_value": "35",
+      "code_text": "CODE",
+      "normal_strokes_inside_box": true,
+      "reason": "Both values read 35. CODE is legible above M on the slanted native full frame."
+    }
+  ],
+  "visual_input_sha256": "ee789edcf98cbda2f2abe2a783f3850774ad9bdf1520c7bd8bfc72fb9909e7b8"
+}

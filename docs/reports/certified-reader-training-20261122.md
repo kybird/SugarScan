@@ -38,9 +38,33 @@ $py = 'C:/Users/admin/miniconda3/envs/melotts/python.exe'
 $d = 'assets_dev/train/_diag'
 $q = "$d/gen9_blind_reader_20261121_v3"
 $b = "$d/gen9_certified_reader_20261122"
-& $py -B assets_dev/train/prepare_gen9_blind_reader.py adjudicate --out $q --reviews "$q/review_a.json" --result "$q/adjudication_20261122.json"
+& $py -B assets_dev/train/prepare_gen9_blind_reader.py adjudicate --out $q --reviews docs/reports/gen9-blind-transcriptions-20261122.json --result "$q/adjudication_20261122.json"
 & $py -B assets_dev/train/export_gen9_reader_targets.py --adjudication "$q/adjudication_20261122.json" --out $b
 foreach ($seed in @(2026112001,2026112002,2026112003)) {
     & $py -B -u assets_dev/train/train_certified_reader.py --set "$b/train" --validation-set "$b/val" --seed $seed --out "$d/reader_gen9_scratch_20261122_$seed"
 }
 ```
+
+비교 도구는 DC238 238장 전체의 최종 단계를 기록한다. 검출 게이트 통과로
+실제 판독한 203장만 새 리더 문자열과 확신도를 채운다. 나머지 35장의
+원 모델 판독값은 새 모델 행에 복사하지 않는다. 합성 검증은 숫자 10장과
+빈 크롭 4장의 정확 일치를 따로 센다.
+
+```powershell
+$checkpoints = @(2026112001,2026112002,2026112003) | ForEach-Object { "$d/reader_gen9_scratch_20261122_$_/last.pt" }
+& $py -B assets_dev/train/compare_frozen_reader.py --cache "$d/stack_diagnosis_20261120_canonical" --validation-set "$b/val" --out "$d/reader_gen9_scratch_comparison_20261122" @checkpoints
+```
+
+## 세 시드 결과
+
+| 리더 | 실촬 정답 / 오답 / 미확정, 207장 | 무라벨 31장의 확정 | 합성 숫자 10장 | 합성 빈 크롭 4장 |
+|---|---:|---:|---:|---:|
+| 기존 B best | 116 / 4 / 87 | 9 | — | — |
+| 2026112001 | 0 / 62 / 145 | 9 | 0 | 4 |
+| 2026112002 | 0 / 29 / 178 | 2 | 0 | 4 |
+| 2026112003 | 0 / 41 / 166 | 7 | 0 | 4 |
+
+세 시드에서 승인된 숫자 크롭 36개와 빈 크롭 11개를 각 3,800회 반복
+노출한 기준 리더는 기각했다. 판정 범위는 이 고유 입력 47개와 고정 학습
+설정이다. 기존 B와의 실촬 비교는 검출기가 같고 리더 훈련 데이터·규모가 다른
+개발 진단이다. 생성기 축의 인과 비교는 이 좁은 판독기를 기준으로 시작하지 않는다.

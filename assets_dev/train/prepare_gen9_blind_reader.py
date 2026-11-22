@@ -95,7 +95,7 @@ def stratum(row):
     return None
 
 
-def prepare(out,regression,real_lock,cache):
+def prepare(out,regression,real_lock,cache,hard_reference=None,dref=None):
     out.mkdir(parents=True,exist_ok=False)
     public=out/"public";sealed=out/"sealed"
     public.mkdir();sealed.mkdir();(public/"images").mkdir();(sealed/"tensors").mkdir()
@@ -105,14 +105,30 @@ def prepare(out,regression,real_lock,cache):
     predictions=rows(pred_path)
     if len({r["file_name"] for r in predictions})!=len(predictions):raise ValueError("duplicate cached detector rows")
     protected,bindings=protected_inputs(regression,real_lock,cache)
-    eligible={k:[] for k in QUOTAS};rejected=Counter();null_counts=Counter()
+    hard_mode=hard_reference is not None
+    quotas={"no_device":10,"off_lcd":10} if hard_mode else QUOTAS
+    existing_gen9=[]
+    existing_dref_val=[]
+    if hard_mode:
+        from audit_cross_model_split import detector_inventory
+        if dref is None:
+            raise ValueError("the hard crop probe needs the frozen Dref validation inventory")
+        verify(hard_reference)
+        for name in ("key.json","lock.json","guard.json"):
+            path=hard_reference/"sealed"/name
+            bindings[str(path)]=sha(path)
+        for row in read(hard_reference/"sealed/key.json"):
+            existing_gen9.extend([row["source_features"],row["crop_features"]])
+        existing_dref_val=detector_inventory(dref,"val",bindings)
+    eligible={k:[] for k in quotas};rejected=Counter();null_counts=Counter()
     for p in predictions:
         r=metadata[p["file_name"]];layer=stratum(r)
-        if layer is None:continue
+        if layer not in quotas:continue
         if p["pred"] is None:null_counts[layer]+=1;continue
         eligible[layer].append((r,p))
     # This is only candidate ordering, never a legibility/blank threshold.
-    # Positives are hash ordered. Negatives rank lower spatial variation first.
+    # Positives are hash ordered. Baseline negatives rank low spatial variation
+    # first, while the hard probe starts at the opposite end of that ordering.
     for layer,items in eligible.items():
         if layer in ("no_device","off_lcd"):
             ranked=[]
@@ -122,17 +138,19 @@ def prepare(out,regression,real_lock,cache):
                 except ValueError:rejected["invalid_crop"]+=1;continue
                 energy=float(np.abs(np.diff(crop.astype(float),axis=0)).mean()+np.abs(np.diff(crop.astype(float),axis=1)).mean())
                 ranked.append((energy,rank(r["id"]),r,p))
-            eligible[layer]=[(r,p) for _,_,r,p in sorted(ranked,key=lambda a:(a[0],a[1]))]
+            order = -1 if hard_mode else 1
+            eligible[layer]=[(r,p,energy) for energy,_,r,p in sorted(ranked,key=lambda a:(order*a[0],a[1]))]
         else:eligible[layer]=sorted(items,key=lambda rp:rank(rp[0]["id"]))
     selected=[];assigned={};chosen_features={"train":[],"val":[]};counts=Counter();attempts=[]
     # Freeze split before inspection. Reject cross-split near aliases, do not move IDs.
-    for split in ("val","train"):
-        for layer,total in QUOTAS.items():
-            wanted=total//4 if split=="val" else total-total//4
-            for r,p in eligible[layer]:
+    for split in (("train",) if hard_mode else ("val","train")):
+        for layer,total in quotas.items():
+            wanted=total if hard_mode else total//4 if split=="val" else total-total//4
+            for candidate in eligible[layer]:
+                r,p,*energy = candidate
                 if counts[(split,layer)]>=wanted:break
                 gid=r["scene_group_id"]
-                planned="val" if int(rank(gid)[:8],16)%4==0 else "train"
+                planned="val" if not hard_mode and int(rank(gid)[:8],16)%4==0 else "train"
                 if planned!=split or gid in assigned:continue
                 path=source/"train2017"/p["file_name"]
                 image=cv2.imread(str(path),cv2.IMREAD_GRAYSCALE)
@@ -141,13 +159,18 @@ def prepare(out,regression,real_lock,cache):
                 source_f=features(r["id"],gid,image,sha(path));source_f["dhash_bits"]=dhash(path).tolist()
                 crop_f=features(r["id"]+":crop",gid,crop,"not_a_file")
                 reason=None
-                for target,guardset in (("protected",protected),("opposite_split",chosen_features["val" if split=="train" else "train"])):
+                guards=[("protected",protected),("opposite_split",chosen_features["val" if split=="train" else "train"])]
+                if hard_mode:
+                    guards.extend([("gen9_reference",existing_gen9),("dref_val",existing_dref_val),
+                                   ("hard_crops_within_probe",chosen_features["train"])])
+                for target,guardset in guards:
                     try:guard_training_inputs([source_f,crop_f],guardset)
                     except ValueError as e:reason=target+":"+str(e);break
                 if reason:
                     rejected[reason]+=1;attempts.append(dict(id=r["id"],reason=reason));continue
                 assigned[gid]=split;chosen_features[split].extend([source_f,crop_f]);counts[(split,layer)]+=1
-                token=hashlib.sha256((SEED+":anonymous:"+r["id"]).encode()).hexdigest()[:20]
+                namespace=SEED+":hard_probe" if hard_mode else SEED
+                token=hashlib.sha256((namespace+":anonymous:"+r["id"]).encode()).hexdigest()[:20]
                 png=public/"images"/(token+".png")
                 if not cv2.imwrite(str(png),crop):raise ValueError("PNG write failed")
                 tensor=(crop.astype(np.float32)/255-.5)[None,None]
@@ -160,6 +183,10 @@ def prepare(out,regression,real_lock,cache):
                     crop_path=str(png),crop_sha256=sha(png),crop_pixel_sha256=pixels_hash(crop),
                     tensor_path=str(tensor_path),tensor_file_sha256=sha(tensor_path),tensor_sha256=hashlib.sha256(tensor.tobytes()).hexdigest(),
                     reader_target_kind="ignore",reader_label=None,reason="pending_individual_blind_review"))
+                if hard_mode:
+                    selected[-1].update(spatial_edge_energy=energy[0], distractor_family=r.get("distractor_family"))
+            if hard_mode and counts[(split,layer)]!=wanted:
+                raise ValueError(f"insufficient guarded hard candidates in {layer}")
     public_rows=sorted([dict(token=r["token"],path="images/"+r["token"]+".png",sha256=r["crop_sha256"]) for r in selected],key=lambda r:r["token"])
     write(public/"manifest.json",public_rows)
     (public/"REVIEW.txt").write_text("Inspect only these anonymous PNGs. Do not read sealed files, source images, labels, model outputs, or filenames outside this public folder. Transcribe exactly visible digits as numeric; use ignore for ambiguity, missing/clipped digits, uncertainty, nonnumeric code/symbols, or a visible different numeric string. Use blank only for a clear absence of digit/code content and state a short visual absence reason. Low confidence or unreadability is not blank. Do not guess an expected number. Fill status numeric/blank/ignore, text only for numeric, and reason. Preserve token and sha256. Save your completed JSON outside this public folder; do not change these files.\n",encoding="utf-8")
@@ -174,12 +201,13 @@ def prepare(out,regression,real_lock,cache):
                      str(HERE/"band_out/ps10b_det_neg25.pt"):sha(HERE/"band_out/ps10b_det_neg25.pt")})
     write(sealed/"lock.json",dict(source_sha256=sha(__file__),bindings=bindings,public_manifest_sha256=sha(public/"manifest.json"),
         key_sha256=sha(sealed/"key.json"),guard_sha256=sha(sealed/"guard.json"),
-        quotas=QUOTAS,selected_by_split_stratum={s+":"+l:n for (s,l),n in counts.items()},
+        quotas=quotas,selected_by_split_stratum={s+":"+l:n for (s,l),n in counts.items()},
         available_cached_predictions={k:len(v) for k,v in eligible.items()},null_prediction_counts=dict(null_counts),
         all_targets="ignore pending individual blind review",historical_training_input=True,
         model_inference="none; cached B actual prediction coordinates only; reader outputs unused",
         coordinate_precision="cached coordinates rounded to 0.1px; original higher precision unavailable",
-        split_contract="scene hash preassigned 25% val; scene group and source/crop near duplicates forbidden across selected splits"))
+        split_contract=("B hard probe train candidates only; guarded against reference train/val, Dref val, and protected evaluation"
+                        if hard_mode else "scene hash preassigned 25% val; scene group and source/crop near duplicates forbidden across selected splits")))
     print(json.dumps(dict(root=str(out),selected=len(selected),counts={s+":"+l:n for (s,l),n in counts.items()},rejected=dict(rejected)),indent=2))
 
 
@@ -237,8 +265,10 @@ def main():
     ap.add_argument("--real-lock",type=Path,default=HERE/"_diag/frozen_dc238_20261121/photo-lock.json")
     ap.add_argument("--cache",type=Path,default=HERE/"_diag/stack_diagnosis_20261120_canonical")
     ap.add_argument("--reviews",type=Path,nargs="+");ap.add_argument("--result",type=Path)
+    ap.add_argument("--hard-reference",type=Path,help="prepare a hard probe excluding this frozen baseline candidate cohort")
+    ap.add_argument("--dref",type=Path,default=HERE/"_diag/dref_pool_20261122")
     a=ap.parse_args();out=a.out.resolve()
-    if a.action=="prepare":prepare(out,a.regression.resolve(),a.real_lock.resolve(),a.cache.resolve())
+    if a.action=="prepare":prepare(out,a.regression.resolve(),a.real_lock.resolve(),a.cache.resolve(),a.hard_reference,a.dref)
     elif a.action=="verify":verify(out)
     else:
         if not a.reviews or not a.result:ap.error("adjudicate requires --reviews REVIEW [REVIEW...] and --result NEW_JSON")

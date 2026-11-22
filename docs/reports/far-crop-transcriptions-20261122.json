@@ -1,0 +1,16 @@
+[
+  {
+    "token": "5d3ec6840ef499d25e64",
+    "sha256": "b1c0d9e0f53713427cd86765df2170449518f783d95cf1a08716f387c6c17289",
+    "status": "numeric",
+    "text": "58",
+    "reason": "직접 눈검에서 완전한 두 자리 획이 관찰됨"
+  },
+  {
+    "token": "668960f4d3429b7a57b9",
+    "sha256": "e4f4c717f13938d408f96020c36a94bac37f52e71615f2539ed214d2f15cbeb8",
+    "status": "numeric",
+    "text": "44",
+    "reason": "직접 눈검에서 완전한 두 자리 획이 관찰됨"
+  }
+]
