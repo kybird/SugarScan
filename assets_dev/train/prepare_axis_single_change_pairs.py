@@ -155,7 +155,7 @@ def main():
 
         rotation_mask_safe = np.zeros_like(digit_mask)  # 회전 짝은 전체 프레임 변형이라 제외
 
-        def add(kind, variant, vbox, realized, note="", rotation=False):
+        def add(kind, variant, vbox, realized, note="", rotation=False, metrics=None):
             vpng = args.out / f"s{s:02d}_{kind}.png"
             cv2.imwrite(str(vpng), variant)
             vgray = variant if variant.ndim == 2 else cv2.cvtColor(variant, cv2.COLOR_BGR2GRAY)
@@ -171,7 +171,7 @@ def main():
             elif changed == 0:
                 outside_ok = True
             inter, cov = coverage(vgray) if not rotation else (None, None)
-            pairs.append(dict(
+            pair_row = dict(
                 scene=seed, pair=f"s{s:02d}:{kind}", axis=kind.split("_")[0], rotation=bool(rotation),
                 digit_mask_pixels=int(digit_mask.sum()), digit_box=digit_box,
                 digit_hit_pixels=inter, digit_coverage=cov,
@@ -184,7 +184,10 @@ def main():
                 band_tone_control=band_tone(gray, box),
                 band_tone_variant=band_tone(vgray, vbox),
                 realized=realized, note=note,
-                legibility="unknown", reader_target="ignore"))
+                legibility="unknown", reader_target="ignore")
+            if metrics:
+                pair_row.update(metrics)
+            pairs.append(pair_row)
 
         # 방향 — 정수 90° 회전(원사진 방향 실험과 같은 정수 회전)
         for k, name in ((1, "rotation_ccw90"), (3, "rotation_cw90")):
@@ -230,38 +233,78 @@ def main():
         noise = np.clip(gray.astype(np.int16) + rng.normal(0, 6, gray.shape).astype(np.int16), 0, 255).astype(np.uint8)
         add("optics_noise6", noise, box, dict(gaussian_sigma=6, seed=int(seed ^ 0xA17)))
 
-        # 반사/획 그림자 — 고정 rng, 효과 국소성은 차분 bbox 밖 해시로 검증
-        vbox = box
-        refl = add_band_reflection(gray.copy(), random.Random(seed ^ 0x51F1), box)
-        add("reflection_band", refl, vbox, dict(effect="add_band_reflection", rng_seed=int(seed ^ 0x51F1),
-                                                placement="band_box(숫자 밖 포함 가능)"))
-        shadow = add_band_shadow(gray.copy(), random.Random(seed ^ 0x5BAD), box)
-        add("stroke_shadow_band", shadow, vbox, dict(effect="add_band_shadow", rng_seed=int(seed ^ 0x5BAD),
-                                                     placement="band_box(숫자 밖 포함 가능)"))
-        streak = add_shadow_streak(gray.copy(), random.Random(seed ^ 0x57E), box)
-        add("stroke_shadow_streak", streak, vbox, dict(effect="add_shadow_streak", rng_seed=int(seed ^ 0x57E),
-                                                      placement="band_box(숫자 밖 포함 가능)"))
+        # 반사/획 그림자 — 효과 필드 기반 독립 검증(2026-11-22 Codex v2 판정).
+        # 효과 함수가 반환한 사전 계산 필드의 지지영역(field >= 1/255) 밖은
+        # 픽셀이 동일함을 해시로 증명한다 — 실제 diff bbox 에서 재는 순환 검사
+        # 를 대체한다. 광범위/국소 구분과 숫자 획 변화량·프레임 영향 비율을
+        # 커버리지와 함께 기록한다.
+        def effect_metrics(variant, field):
+            # 지지영역 = 필드가 float32 로 정확히 0 이 아닌 곳. 블러 꼬리도
+            # 절삭 반전을 일으킬 수 있어(255*soft 의 정수 경계) 0 초과가 수학적
+            # 무변화 경계다.
+            support = field > 0.0
+            outside = ~support
+            outside_identical = bool((gray[outside] == variant[outside]).all())
+            d = (variant.astype(np.int16) - gray.astype(np.int16))
+            changed = d != 0
+            inter, cov = coverage(variant)
+            digit_delta = float(np.abs(d[digit_mask]).mean()) if digit_mask.any() else None
+            frac = float(support.sum()) / support.size
+            return dict(field_support_fraction=round(frac, 4),
+                        effect_scope="광범위" if frac >= 0.30 else "국소",
+                        field_outside_identical=outside_identical,
+                        digit_stroke_mean_abs_delta=digit_delta,
+                        digit_coverage=cov), support
 
-        # 숫자 직격 앵커 — 효과 상자를 숫자 획 bbox 에 고정(2026-11-22 Codex 재작업 판정).
-        # 채택 기준: 변화 픽셀과 획 마스크의 교집합 커버리지 >= 0.30. 못 미치면
-        # rng 시드를 바꿔 최대 6회 재시도하고 시도 횟수를 기록한다.
-        def anchored(kind, apply_effect, tag):
+        def apply_effect(kind, fn, eseed, ebox, placement):
+            variant, field = fn(gray.copy(), random.Random(eseed), ebox, return_field=True)
+            m, _ = effect_metrics(variant, field)
+            m.update(effect=fn.__name__, rng_seed=eseed, placement=placement)
+            add(kind, variant, box,
+                dict(effect=fn.__name__, rng_seed=eseed, placement=placement,
+                     field_support_fraction=m["field_support_fraction"],
+                     effect_scope=m["effect_scope"],
+                     digit_coverage=None if m["digit_coverage"] is None else round(m["digit_coverage"], 4)),
+                metrics=m)
+            return variant, m
+
+        # 대조(밴드 상자 배치) — 숫자 밖 포함 가능, 직격 양성에서 제외
+        apply_effect("reflection_band", add_band_reflection, seed ^ 0x51F1, box, "band_box(숫자 밖 포함 가능)")
+        apply_effect("stroke_shadow_band", add_band_shadow, seed ^ 0x5BAD, box, "band_box(숫자 밖 포함 가능)")
+        apply_effect("stroke_shadow_streak", add_shadow_streak, seed ^ 0x57E, box, "band_box(숫자 밖 포함 가능)")
+
+        # 숫자 직격 앵커 — 효과 상자를 숫자 획 bbox 에 고정. band_box 는 대조와
+        # 같은 밴드 상자로 기록하고 digit_box 는 별도 필드로 남긴다(Codex 정정).
+        # 채택 기준: 숫자 획 커버리지 >= 0.30 — 최대 6회 시드 재시도.
+        def anchored(kind, fn):
+            variant = None
             for attempt in range(6):
                 eseed = (seed ^ 0xD1617) + attempt
-                variant = apply_effect(gray.copy(), random.Random(eseed), digit_box)
-                inter, cov = coverage(variant)
-                if cov is not None and cov >= 0.30:
-                    add(kind, variant, digit_box,
-                        dict(effect=tag, rng_seed=eseed, placement="digit_bbox 고정",
-                             digit_coverage=round(cov, 4), attempts=attempt + 1))
+                variant, field = fn(gray.copy(), random.Random(eseed), digit_box, return_field=True)
+                m, _ = effect_metrics(variant, field)
+                if m["digit_coverage"] is not None and m["digit_coverage"] >= 0.30:
+                    m.update(effect=fn.__name__, rng_seed=eseed, attempts=attempt + 1,
+                             placement="digit_bbox 고정")
+                    add(kind, variant, box,
+                        dict(effect=fn.__name__, rng_seed=eseed, attempts=attempt + 1,
+                             placement="digit_bbox 고정",
+                             field_support_fraction=m["field_support_fraction"],
+                             effect_scope=m["effect_scope"],
+                             digit_coverage=round(m["digit_coverage"], 4)), metrics=m)
                     return
-            add(kind, variant, digit_box,
-                dict(effect=tag, rng_seed=eseed, placement="digit_bbox 고정(기준 미달)",
-                     digit_coverage=round(cov, 4), attempts=6), note="coverage<0.30")
+            m.update(effect=fn.__name__, rng_seed=eseed, attempts=6,
+                     placement="digit_bbox 고정(기준 미달)")
+            add(kind, variant, box,
+                dict(effect=fn.__name__, rng_seed=eseed, attempts=6,
+                     placement="digit_bbox 고정(기준 미달)",
+                     field_support_fraction=m["field_support_fraction"],
+                     effect_scope=m["effect_scope"],
+                     digit_coverage=round(m["digit_coverage"], 4)),
+                note="coverage<0.30", metrics=m)
 
-        anchored("reflection_digit", lambda im, r, b: add_band_reflection(im, r, b), "add_band_reflection")
-        anchored("stroke_shadow_digit", lambda im, r, b: add_band_shadow(im, r, b), "add_band_shadow")
-        anchored("stroke_streak_digit", lambda im, r, b: add_shadow_streak(im, r, b), "add_shadow_streak")
+        anchored("reflection_digit", add_band_reflection)
+        anchored("stroke_shadow_digit", add_band_shadow)
+        anchored("stroke_streak_digit", add_shadow_streak)
 
     axes = Counter(p["axis"] for p in pairs)
     invalid = [p["pair"] for p in pairs
@@ -269,7 +312,7 @@ def main():
                or "MISMATCH" in str(p["realized"])
                or (p["rotation"] and not p["pixel_multiset_equal"])]
     summary = dict(scenes=SCENES, pairs=len(pairs), axes=dict(axes),
-                   unchanged_region_rule="변화 bbox ±6px 밖 전체 영역 해시 동일(회전·전체 프레임 축은 제외)",
+                   unchanged_region_rule="효과축=사전 계산 필드 지지영역 밖 픽셀 해시 동일(독립 근거)·광학=재계산과 저장 재독기 일치·회전=파일 rot90 등식+모서리 앵커",
                    invalid_pairs=invalid, tone_ruler=TONE_RULER,
                    existing_pair_assets=dict(
                        size_zoom="dc238_scale_reproduction_20261122(24짝, 기하 검증)",

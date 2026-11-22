@@ -362,7 +362,9 @@ def add_local_shadow(img, rng):
     return np.clip(img.astype(np.float32) * (1.0 - soft), 0, 255).astype(np.uint8)
 
 
-def add_band_shadow(img, rng, box, ink=None, gaps=None, cover=None):
+def add_band_shadow(img, rng, box, ink=None, gaps=None, cover=None, return_field=False):
+    """return_field=True 면 (이미지, 효과강도맵) 을 돌린다(픽셀 계산 불변 —
+    2026-11-22 계측 규약: 효과 필드 밖은 무변화임의 독립 근거가 된다)."""
     """밴드 직격 그림자 — 경계가 숫자줄 상자를 가로질러 그 면적의 일부를 깊게
     어둡게 만든다(2026-10-04 사람 관찰: "검은색 글씨인데 숫자의 90퍼센트정도
     어두운 그림자가 드리어져 있다" — GEN1 검출기가 이 조건에서 숫자줄
@@ -425,8 +427,10 @@ def add_band_shadow(img, rng, box, ink=None, gaps=None, cover=None):
         soft = cv2.GaussianBlur(_mk, (_ksz, _ksz), 0) * k
         im_f = img.astype(np.float32)
         if ink is not None and float(ink) > 127:
-            return np.clip(im_f + (255.0 - im_f) * soft, 0, 255).astype(np.uint8)
-        return np.clip(im_f * (1.0 - soft), 0, 255).astype(np.uint8)
+            out = np.clip(im_f + (255.0 - im_f) * soft, 0, 255).astype(np.uint8)
+        else:
+            out = np.clip(im_f * (1.0 - soft), 0, 255).astype(np.uint8)
+        return (out, soft) if return_field else out
     if rise:
         thr = (y0 + y1) / 2.0          # 딱 가운데 획(g세그) 높이까지
     elif gap_side is not None:
@@ -447,11 +451,13 @@ def add_band_shadow(img, rng, box, ink=None, gaps=None, cover=None):
     im_f = img.astype(np.float32)
     if ink is not None and float(ink) > 127:
         # 흰 글씨 LCD — 그늘 쪽을 흰 방향으로 끌어올린다(하얀 그림자)
-        return np.clip(im_f + (255.0 - im_f) * soft, 0, 255).astype(np.uint8)
-    return np.clip(im_f * (1.0 - soft), 0, 255).astype(np.uint8)
+        out = np.clip(im_f + (255.0 - im_f) * soft, 0, 255).astype(np.uint8)
+    else:
+        out = np.clip(im_f * (1.0 - soft), 0, 255).astype(np.uint8)
+    return (out, soft) if return_field else out
 
 
-def add_shadow_streak(img, rng, box, ink=None):
+def add_shadow_streak(img, rng, box, ink=None, return_field=False):
     """긴 사각형 그림자 레이어(2026-10-09 사람: "레이어로 긴 사각형을 만들어
     LCD 위에 랜덤으로 투영" — 손가락·이물의 캐스트 그림자). 중심·각도·길이·
     폭·깊이·경계 부드러움을 전부 랜덤으로 뽑아 회전 사각형 마스크를 얹는다.
@@ -481,11 +487,13 @@ def add_shadow_streak(img, rng, box, ink=None):
     soft = cv2.GaussianBlur(mask, (ksz, ksz), 0) * k
     im_f = img.astype(np.float32)
     if ink is not None and float(ink) > 127:
-        return np.clip(im_f + (255.0 - im_f) * soft, 0, 255).astype(np.uint8)
-    return np.clip(im_f * (1.0 - soft), 0, 255).astype(np.uint8)
+        out = np.clip(im_f + (255.0 - im_f) * soft, 0, 255).astype(np.uint8)
+    else:
+        out = np.clip(im_f * (1.0 - soft), 0, 255).astype(np.uint8)
+    return (out, soft) if return_field else out
 
 
-def add_band_reflection(img, rng, box):
+def add_band_reflection(img, rng, box, return_field=False):
     """밴드 직격 반사광 — 경계가 숫자줄을 가로질러 밝게 '씻는다'.
 
     1709(상단 반사가 125 를 반쯤 지움)·2048·501·525 재현 — gen1_v1 잔여 실패의
@@ -518,7 +526,8 @@ def add_band_reflection(img, rng, box):
     ksz = max(3, t) | 1
     soft = cv2.GaussianBlur(bright, (ksz, ksz), 0)
     f = img.astype(np.float32)
-    return np.clip(f + soft * k * (255.0 - f), 0, 255).astype(np.uint8)
+    out = np.clip(f + soft * k * (255.0 - f), 0, 255).astype(np.uint8)
+    return (out, soft * k) if return_field else out
 
 
 def add_reflection_stripe(img, rng):
