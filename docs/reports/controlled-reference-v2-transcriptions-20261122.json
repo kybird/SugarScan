@@ -1,0 +1,394 @@
+[
+  {
+    "token": "090a5d3058876e44df47",
+    "sha256": "29c57aeafde89f6fb29b038b9fc2fb4619187e45b6831f3c0d0dc14421c39632",
+    "status": "numeric",
+    "text": "430",
+    "reason": "익명 PNG의 글리프를 직접 읽음"
+  },
+  {
+    "token": "0a80c3f2093153700a0f",
+    "sha256": "94ab703b7874dccae81d445af0e014c9f650bb50892eb6597f5c045e6b70f545",
+    "status": "numeric",
+    "text": "399",
+    "reason": "익명 PNG의 글리프를 직접 읽음"
+  },
+  {
+    "token": "10275a595c7bab7c1516",
+    "sha256": "6cd7080ed3801ed3483ddc9af89646247789e704e3f68c5637dd4e1672b6602d",
+    "status": "numeric",
+    "text": "100",
+    "reason": "익명 PNG의 글리프를 직접 읽음"
+  },
+  {
+    "token": "1b18433e7f88342bb6bf",
+    "sha256": "f09febc211aafd33f7e80a7583203105c2f83184bdf106fa462286a9d72b81b9",
+    "status": "numeric",
+    "text": "55",
+    "reason": "익명 PNG의 글리프를 직접 읽음"
+  },
+  {
+    "token": "21e22563945a96adbfd1",
+    "sha256": "fad46b87ed76752f8467e9f7e78f866dc171f678eff9ac3604087e1b649e949c",
+    "status": "numeric",
+    "text": "100",
+    "reason": "익명 PNG의 글리프를 직접 읽음"
+  },
+  {
+    "token": "270f757424f84cc0a2a9",
+    "sha256": "a312fd65c2a44249b5528ff4ffdbc130ac6710e4737e5248eb447b4d78f8ed1c",
+    "status": "numeric",
+    "text": "107",
+    "reason": "익명 PNG의 글리프를 직접 읽음"
+  },
+  {
+    "token": "2e14ccbef286fb7b2b31",
+    "sha256": "e465bcf41f92d7fd36dbe4fade4c02d380bb378f71b61add359c84d74a02d0b2",
+    "status": "numeric",
+    "text": "199",
+    "reason": "익명 PNG의 글리프를 직접 읽음"
+  },
+  {
+    "token": "2e8cadaa4fe3d07a9b1b",
+    "sha256": "9436797523174113cf5d21c31534d383b80de24118bd832eee6ca54a41c60ced",
+    "status": "numeric",
+    "text": "41",
+    "reason": "익명 PNG의 글리프를 직접 읽음"
+  },
+  {
+    "token": "2ebff37b7279019d711c",
+    "sha256": "ec8c068b84e189595b5d6365610c707e9cf4ad0ea0ac76341a5e882b13d4cdcb",
+    "status": "numeric",
+    "text": "96",
+    "reason": "익명 PNG의 글리프를 직접 읽음"
+  },
+  {
+    "token": "2f08f61d449f83fee97b",
+    "sha256": "7a5d8c974fccb07648693a3471b14a1149f389f8f48fc8040c56797a3253f70f",
+    "status": "numeric",
+    "text": "199",
+    "reason": "익명 PNG의 글리프를 직접 읽음"
+  },
+  {
+    "token": "2f68c9123910e24e2ae3",
+    "sha256": "f88f2d252015fdf415dcdabacb43ef4d2f11fff64b8de7197a09f1cc4d91cbe9",
+    "status": "numeric",
+    "text": "122",
+    "reason": "익명 PNG의 글리프를 직접 읽음"
+  },
+  {
+    "token": "35a3622a7fb17d86444a",
+    "sha256": "3f9d89bfb983ebf358ded7a299acf0b8443a3db5b3f6052135e77a65f3d17ad2",
+    "status": "numeric",
+    "text": "329",
+    "reason": "익명 PNG의 글리프를 직접 읽음"
+  },
+  {
+    "token": "3b245f42aee6eeabb24b",
+    "sha256": "37d348e778d90846449509ab6a008be84d25735a7513b4e6b0b7909064c41bc0",
+    "status": "numeric",
+    "text": "63",
+    "reason": "익명 PNG의 글리프를 직접 읽음"
+  },
+  {
+    "token": "449b39a6b3fd1d40c3ad",
+    "sha256": "bb88ea2ff9900a770f4fb4bcb694c29b6e83b0a78cf1f3caaeed84e23e520a79",
+    "status": "numeric",
+    "text": "74",
+    "reason": "익명 PNG의 글리프를 직접 읽음"
+  },
+  {
+    "token": "4901e64b681186610d96",
+    "sha256": "60bff5dfb1ce54181c0dc953b4797a198e23006d21ba692f7bdc5df3c565b0d0",
+    "status": "numeric",
+    "text": "30",
+    "reason": "익명 PNG의 글리프를 직접 읽음"
+  },
+  {
+    "token": "5236371e18e626656e5a",
+    "sha256": "13945293569d60232708ddb6afe92aeeb7c361f5926581c7b717f567ee2a4a49",
+    "status": "numeric",
+    "text": "99",
+    "reason": "익명 PNG의 글리프를 직접 읽음"
+  },
+  {
+    "token": "541a5d592ae75eee606c",
+    "sha256": "788d659e79b73518139bdeed2fc62070444cb8ed602ce82d31464cb50b5da798",
+    "status": "numeric",
+    "text": "99",
+    "reason": "익명 PNG의 글리프를 직접 읽음"
+  },
+  {
+    "token": "542d9b8321adb318008c",
+    "sha256": "df5495a616643b3edcbfd8e3c8e212853e13fe80a53659388a02990452aaf0c4",
+    "status": "numeric",
+    "text": "599",
+    "reason": "익명 PNG의 글리프를 직접 읽음"
+  },
+  {
+    "token": "57043510f847ddd1d9f0",
+    "sha256": "fb15d4075889e298e6208919fea4c2322bbf91a6d9868d24229afa82e86e7e27",
+    "status": "numeric",
+    "text": "30",
+    "reason": "익명 PNG의 글리프를 직접 읽음"
+  },
+  {
+    "token": "5b6b40dc380a31e3d9e8",
+    "sha256": "5a16c62aabf7fb7a262c6d41b904b41b8611c1a738541bf01a3288ecbdbe3536",
+    "status": "numeric",
+    "text": "96",
+    "reason": "익명 PNG의 글리프를 직접 읽음"
+  },
+  {
+    "token": "5c7123bfd3c37ff60ac9",
+    "sha256": "5e552f7382169b1ca1cc3170f84d502fd9b9e04c9d8496299c88708cdc9e1519",
+    "status": "numeric",
+    "text": "541",
+    "reason": "익명 PNG의 글리프를 직접 읽음"
+  },
+  {
+    "token": "606e3855d260dafc5aff",
+    "sha256": "6d455038901efd41d58ee23a2524e2de26e93347820e3f4354dd2f20967fe102",
+    "status": "numeric",
+    "text": "541",
+    "reason": "익명 PNG의 글리프를 직접 읽음"
+  },
+  {
+    "token": "65cafeecf20044640783",
+    "sha256": "b07b155442120e90c101f14c8ed2b1a2ef05e085c91bfa520cd6924ba50d09d8",
+    "status": "numeric",
+    "text": "52",
+    "reason": "익명 PNG의 글리프를 직접 읽음"
+  },
+  {
+    "token": "6ed10d8e6ef5c705c80e",
+    "sha256": "a469da41250f24c73ec990c5ac5c9989beee35bf95bec0a34710c5823bdc6648",
+    "status": "numeric",
+    "text": "85",
+    "reason": "익명 PNG의 글리프를 직접 읽음"
+  },
+  {
+    "token": "71073d90f04356b77be0",
+    "sha256": "f8fac942ad78566874f052de2dd617341aeb65a455787214788a7f0fddfd01af",
+    "status": "numeric",
+    "text": "551",
+    "reason": "익명 PNG의 글리프를 직접 읽음"
+  },
+  {
+    "token": "7785804911f169c37d21",
+    "sha256": "3c9a828bd5ff1e80129a17d20564030b37a0696f220ceb3f528e84add0f52e3d",
+    "status": "numeric",
+    "text": "52",
+    "reason": "익명 PNG의 글리프를 직접 읽음"
+  },
+  {
+    "token": "779f02e7f068b6866298",
+    "sha256": "dd4e1321dbf754535b9746749c5ae1db3541cba3ad154d9bf0f9878a5933a2fd",
+    "status": "numeric",
+    "text": "599",
+    "reason": "익명 PNG의 글리프를 직접 읽음"
+  },
+  {
+    "token": "7ac59ca3279dbdcf0800",
+    "sha256": "734ea4fa117349e50fe8321abdcd9a0ee00f6e1f9e768da5585b0e1e0fbf27ad",
+    "status": "numeric",
+    "text": "107",
+    "reason": "익명 PNG의 글리프를 직접 읽음"
+  },
+  {
+    "token": "80b7a5b4c5d4a00f6494",
+    "sha256": "2d8260eb0218c967214efb467d2c959596143ad5484b926558e118a786853c8e",
+    "status": "numeric",
+    "text": "399",
+    "reason": "익명 PNG의 글리프를 직접 읽음"
+  },
+  {
+    "token": "8473a240841fab3eec5a",
+    "sha256": "cf95cc2282bcf9f22f195f3a2c31449b169abaed275b68efb39ef26bedaadb33",
+    "status": "numeric",
+    "text": "44",
+    "reason": "익명 PNG의 글리프를 직접 읽음"
+  },
+  {
+    "token": "8de3cf86cd046f7d82fc",
+    "sha256": "4602a52aabdb42c6193480f016238b2fa1cb8e20d65c347ce15f875e3171ebd3",
+    "status": "numeric",
+    "text": "562",
+    "reason": "익명 PNG의 글리프를 직접 읽음"
+  },
+  {
+    "token": "8f9f495086188d2e8bca",
+    "sha256": "173b99e9b10e3b91458f17b69d4c0bb70e518cc09cab9407eba188ce672042af",
+    "status": "numeric",
+    "text": "583",
+    "reason": "익명 PNG의 글리프를 직접 읽음"
+  },
+  {
+    "token": "9055fe0c9340b0f42a49",
+    "sha256": "7916e8a6abf46da013ddf0456cef99c2cb6dcbef175648955f368851cade65bc",
+    "status": "numeric",
+    "text": "66",
+    "reason": "익명 PNG의 글리프를 직접 읽음"
+  },
+  {
+    "token": "9c1029b4edfa2b512c5e",
+    "sha256": "606e377fb84e6e5f28c8cafa5da27f0ead24f5741d5e8310df1fc732ac359d9d",
+    "status": "numeric",
+    "text": "218",
+    "reason": "익명 PNG의 글리프를 직접 읽음"
+  },
+  {
+    "token": "9e336cb1743b1490197d",
+    "sha256": "0e42c498f076287372b7fb5d468b1e044c35f34bd8f9b6f1b155d0d12b41d421",
+    "status": "numeric",
+    "text": "66",
+    "reason": "익명 PNG의 글리프를 직접 읽음"
+  },
+  {
+    "token": "a160780ecaca31d0b7a3",
+    "sha256": "5d7cc5d1389750fe36ad5008badb5a11982b86014d73a018e405e770ecf9df8e",
+    "status": "numeric",
+    "text": "330",
+    "reason": "익명 PNG의 글리프를 직접 읽음"
+  },
+  {
+    "token": "afcc9d1b2ac56af7b1bc",
+    "sha256": "9a4ba36dcc4c693419f61f42ac33a28483e06cc50f80e4e4aefcd61a8e9bfdc6",
+    "status": "numeric",
+    "text": "88",
+    "reason": "익명 PNG의 글리프를 직접 읽음"
+  },
+  {
+    "token": "b001dec330e7fab6364b",
+    "sha256": "632f0b1d35ebd16120d0f080204705ed626729ca1d1a0e7ca0def0e83a2dc5a4",
+    "status": "numeric",
+    "text": "74",
+    "reason": "익명 PNG의 글리프를 직접 읽음"
+  },
+  {
+    "token": "b0125fdea4edd86cea53",
+    "sha256": "d434afc2be2e11bd1dc8c8eef11336aa98dc0a01b1de5f36fa3a9b87467a4386",
+    "status": "numeric",
+    "text": "77",
+    "reason": "익명 PNG의 글리프를 직접 읽음"
+  },
+  {
+    "token": "b76006446842e05df697",
+    "sha256": "f598c3b7865e6ca901943a94a18751b0c62e97a9df55f93808e5fcddf9ce4f3c",
+    "status": "numeric",
+    "text": "85",
+    "reason": "익명 PNG의 글리프를 직접 읽음"
+  },
+  {
+    "token": "b94779075d133aa9f2ee",
+    "sha256": "814704082d4c262ea2898835ec0efbfc36bcfd3ca9dbaa55b3f7e9ecdd6077ef",
+    "status": "numeric",
+    "text": "430",
+    "reason": "익명 PNG의 글리프를 직접 읽음"
+  },
+  {
+    "token": "bafb6f3f06c9a66be1f3",
+    "sha256": "7e9c1f3f2fce6af4ec157ad319f3e16335a4c3e3461854653f5fbc173a0b4687",
+    "status": "numeric",
+    "text": "88",
+    "reason": "익명 PNG의 글리프를 직접 읽음"
+  },
+  {
+    "token": "bb0c82d8c7cfa880c2ac",
+    "sha256": "b37ccfeaa7c633e096da7c0481db6c2f5fc4159618fc99685dde4e59d2646015",
+    "status": "numeric",
+    "text": "562",
+    "reason": "익명 PNG의 글리프를 직접 읽음"
+  },
+  {
+    "token": "bb28fbb700a30ceec607",
+    "sha256": "05c4d5ae639cae1407f7f2476c882508f3e8a7ab1d767b2cdc5cdccb25bfa873",
+    "status": "numeric",
+    "text": "330",
+    "reason": "익명 PNG의 글리프를 직접 읽음"
+  },
+  {
+    "token": "bf320fd6ac6449e35ce5",
+    "sha256": "df23a2f318563c7efa3428c892b7448480b13126d19561fca85ef097ea549a38",
+    "status": "numeric",
+    "text": "41",
+    "reason": "익명 PNG의 글리프를 직접 읽음"
+  },
+  {
+    "token": "c4d1765109c80f4f314d",
+    "sha256": "cebee4dd52f45ae2e674b986069dc59b2dc11967445588e0c81eab11574789ec",
+    "status": "numeric",
+    "text": "329",
+    "reason": "익명 PNG의 글리프를 직접 읽음"
+  },
+  {
+    "token": "cb4c8ef34c08176ab814",
+    "sha256": "81e91112be426d1746dc0abb60e564bbcac3fcf6e6e74bdeffb6ceb958404676",
+    "status": "numeric",
+    "text": "122",
+    "reason": "익명 PNG의 글리프를 직접 읽음"
+  },
+  {
+    "token": "ce303fa059963eeb0595",
+    "sha256": "84fa3baec39f0b7da257c5e4520cbaf12d7338b15be46c362f52baed962c0159",
+    "status": "numeric",
+    "text": "33",
+    "reason": "익명 PNG의 글리프를 직접 읽음"
+  },
+  {
+    "token": "d35f2728c02c1c70188f",
+    "sha256": "c2386120725d56a696e016179d6950dc3e3a244e371254f3b95a52b82d6def87",
+    "status": "numeric",
+    "text": "583",
+    "reason": "익명 PNG의 글리프를 직접 읽음"
+  },
+  {
+    "token": "d748e334938c457090db",
+    "sha256": "4b1b936e579e92ac33c2a36cdb882baed2480dc203f12dee9200f5b653b86e70",
+    "status": "numeric",
+    "text": "55",
+    "reason": "익명 PNG의 글리프를 직접 읽음"
+  },
+  {
+    "token": "e9915683195d38a1913c",
+    "sha256": "5d4959aa6e51c2feb7b976ac1e02f511bbcb6133e875dc39fc7661b9dca9a277",
+    "status": "numeric",
+    "text": "218",
+    "reason": "익명 PNG의 글리프를 직접 읽음"
+  },
+  {
+    "token": "ec0b94d05865813867d5",
+    "sha256": "0904a0a92516258320874319c913d16b8dc676740e7fd7c9c0481b608b53cdb4",
+    "status": "numeric",
+    "text": "33",
+    "reason": "익명 PNG의 글리프를 직접 읽음"
+  },
+  {
+    "token": "ee1b67058212f1f832eb",
+    "sha256": "1e064c07cc1e017caace978445ed1315f0dd1405f6d80622cb39cb6225e9bbb8",
+    "status": "numeric",
+    "text": "55",
+    "reason": "익명 PNG의 글리프를 직접 읽음"
+  },
+  {
+    "token": "f135d6e644fad6f38bfa",
+    "sha256": "1112a19d35ad98dd67a8917ca92c3cd668b9537196b767c6327ebbcc96fdde74",
+    "status": "numeric",
+    "text": "77",
+    "reason": "익명 PNG의 글리프를 직접 읽음"
+  },
+  {
+    "token": "f67e5051d707406ca128",
+    "sha256": "544d3a9a2545e17afce2aed22a02115688f5451f9fb2d82a08ffb6a72bd82ac7",
+    "status": "numeric",
+    "text": "44",
+    "reason": "익명 PNG의 글리프를 직접 읽음"
+  },
+  {
+    "token": "ff01abfa0f2591d7e50d",
+    "sha256": "ac5e9374155f76069cf8ec1723ce8e758762cb4b63650f3a8ba19b48199639ea",
+    "status": "numeric",
+    "text": "63",
+    "reason": "익명 PNG의 글리프를 직접 읽음"
+  }
+]

@@ -67,4 +67,27 @@ $checkpoints = @(2026112001,2026112002,2026112003) | ForEach-Object { "$d/reader
 세 시드에서 승인된 숫자 크롭 36개와 빈 크롭 11개를 각 3,800회 반복
 노출한 기준 리더는 기각했다. 판정 범위는 이 고유 입력 47개와 고정 학습
 설정이다. 기존 B와의 실촬 비교는 검출기가 같고 리더 훈련 데이터·규모가 다른
-개발 진단이다. 생성기 축의 인과 비교는 이 좁은 판독기를 기준으로 시작하지 않는다.
+개발 진단이다. 47개 입력의 판독기는 제품 후보 선별용 기준에서 제외했다.
+이 판독기의 실패는 아래 숫자 입력 확대 실험의 대조 결과로 보존했다.
+
+## 생성된 숫자 입력 확대 실험
+
+기존 36개 숫자 타깃에 V2의 새 숫자 입력 41개를 추가했다. 빈 입력
+11개와 검증 14개는 동일하다. 이 비교에서는 기존 체크포인트와 같은
+초기 가중치를 사용하여 처음부터 학습한다. 숫자 슬롯 96개의 모집단만
+달라진다. 총 128슬롯, 실제 업데이트 3,800회, 세 시드, 빈 입력 순서와
+학습률 일정은 대조한다. 41개는 하나의 검증된 정면 조리법에서 나왔다.
+[합성 입력 확장 및 보호 집합 대조](controlled-reference-v2-20261122.md)
+
+```powershell
+$py = 'C:/Users/admin/miniconda3/envs/melotts/python.exe'
+$d = 'assets_dev/train/_diag'
+$b = "$d/gen9_certified_reader_20261122"
+$v = "$d/controlled_reference_v2_expand_20261122"
+foreach ($s in @(2026112001,2026112002,2026112003)) {
+    & $py -B -u assets_dev/train/train_certified_reader.py --set "$b/train" --validation-set "$b/val" --additional-set $v --seed $s --out "$d/reader_v2_extended_20261122_$s"
+}
+$c = @(2026112001,2026112002,2026112003) | ForEach-Object { "$d/reader_v2_extended_20261122_$_/last.pt" }
+& $py -B assets_dev/train/compare_frozen_reader.py --cache "$d/stack_diagnosis_20261120_canonical" --validation-set "$b/val" --out "$d/reader_v2_extended_comparison_20261122" @c
+& $py -B assets_dev/train/report_reader_extension.py --diag $d --out "$d/reader_v2_extension_pairs_20261122.json"
+```
