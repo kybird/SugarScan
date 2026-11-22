@@ -92,6 +92,12 @@ $c = @(2026112001,2026112002,2026112003) | ForEach-Object { "$d/reader_v2_extend
 & $py -B assets_dev/train/report_reader_extension.py --diag $d --out "$d/reader_v2_extension_pairs_20261122.json"
 ```
 
+세 번째 확장군 프로세스는 2,250회까지 로그를 남기고 최종 체크포인트
+없이 중단됐다. 기존 폴더를 보존하고 같은 시드에서 초기화부터 다시
+실행했다. 이 경우 최종 3,800회 체크포인트는 `_retry` 폴더에 있고,
+짝검사 `report_reader_extension.py`에는 `--retried-seed 2026112003`을
+지정한다.
+
 ### 기존 합성 전용 모델에서 시작한 소규모 탐색
 
 같은 B best 체크포인트에서 두 팔을 시작했다. 시드 2026112001의
