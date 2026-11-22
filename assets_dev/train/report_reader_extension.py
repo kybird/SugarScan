@@ -55,9 +55,14 @@ def main():
     parser = argparse.ArgumentParser(__doc__)
     parser.add_argument("--diag", required=True, type=Path)
     parser.add_argument("--out", required=True, type=Path)
+    parser.add_argument("--retried-seed", type=int, choices=SEEDS)
     args = parser.parse_args()
     root = args.diag
-    result = [paired(root/f"reader_gen9_scratch_20261122_{s}",root/f"reader_v2_extended_20261122_{s}",
+    def directory(seed):
+        suffix = "_retry" if seed==args.retried_seed else ""
+        return root/f"reader_v2_extended_20261122_{seed}{suffix}"
+
+    result = [paired(root/f"reader_gen9_scratch_20261122_{s}",directory(s),
                      root/"reader_gen9_scratch_comparison_20261122",root/"reader_v2_extended_comparison_20261122")
               for s in SEEDS]
     with args.out.open("x",encoding="utf-8") as file:

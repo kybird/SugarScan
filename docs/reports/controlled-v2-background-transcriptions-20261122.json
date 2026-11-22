@@ -1,0 +1,107 @@
+[
+  {
+    "token": "0433dbd7fdbb1b7c2cce",
+    "sha256": "a3fe9b6c7e42eecf211c88b0911e30f6f5e8031a3d4433043a42028ed0ca7507",
+    "status": "numeric",
+    "text": "30",
+    "reason": "익명 원픽셀에서 각 숫자의 획을 육안으로 구별함"
+  },
+  {
+    "token": "144e445a64a11650aeaa",
+    "sha256": "a5be390853285e53e91004d3075bcdb46290a5f1accde97ec7337d6998418da4",
+    "status": "numeric",
+    "text": "107",
+    "reason": "익명 원픽셀에서 각 숫자의 획을 육안으로 구별함"
+  },
+  {
+    "token": "16dc4042a2939ea69c62",
+    "sha256": "a312fd65c2a44249b5528ff4ffdbc130ac6710e4737e5248eb447b4d78f8ed1c",
+    "status": "numeric",
+    "text": "107",
+    "reason": "익명 원픽셀에서 각 숫자의 획을 육안으로 구별함"
+  },
+  {
+    "token": "2c3e5299af581a3ba64a",
+    "sha256": "77d11edb5c094f6e0c20bbb9f48bd0e2fada86fefd17c43882f8b599c82cd2da",
+    "status": "numeric",
+    "text": "122",
+    "reason": "익명 원픽셀에서 각 숫자의 획을 육안으로 구별함"
+  },
+  {
+    "token": "3bcebe39d71d69ab28c1",
+    "sha256": "e083978abe9065e39458a04827af1a83ed87b7d21c18d758b03dc26fe81f9183",
+    "status": "numeric",
+    "text": "30",
+    "reason": "익명 원픽셀에서 각 숫자의 획을 육안으로 구별함"
+  },
+  {
+    "token": "3ff6fc7d16993b569b95",
+    "sha256": "74499e6f9b5bf4ce1eae44bb7be7b1069c34a1311d2e941884c80ab7e4cb91ce",
+    "status": "numeric",
+    "text": "44",
+    "reason": "익명 원픽셀에서 각 숫자의 획을 육안으로 구별함"
+  },
+  {
+    "token": "4ecc6a1fbb712a6e5cc3",
+    "sha256": "88a32d847f89394bd78f46615046e016412084cd49416da81e5c48564ee329e2",
+    "status": "numeric",
+    "text": "33",
+    "reason": "익명 원픽셀에서 각 숫자의 획을 육안으로 구별함"
+  },
+  {
+    "token": "610b410a370c0d38157d",
+    "sha256": "8c6645adc8b8298cca800fefe268fd3ab61edb46a4a0e146242e797ddd794261",
+    "status": "numeric",
+    "text": "122",
+    "reason": "익명 원픽셀에서 각 숫자의 획을 육안으로 구별함"
+  },
+  {
+    "token": "649f67156745a4e7f134",
+    "sha256": "84fa3baec39f0b7da257c5e4520cbaf12d7338b15be46c362f52baed962c0159",
+    "status": "numeric",
+    "text": "33",
+    "reason": "익명 원픽셀에서 각 숫자의 획을 육안으로 구별함"
+  },
+  {
+    "token": "90720bb1e26c4b089736",
+    "sha256": "81e91112be426d1746dc0abb60e564bbcac3fcf6e6e74bdeffb6ceb958404676",
+    "status": "numeric",
+    "text": "122",
+    "reason": "익명 원픽셀에서 각 숫자의 획을 육안으로 구별함"
+  },
+  {
+    "token": "a47ea75fffb41147f308",
+    "sha256": "74499e6f9b5bf4ce1eae44bb7be7b1069c34a1311d2e941884c80ab7e4cb91ce",
+    "status": "numeric",
+    "text": "44",
+    "reason": "익명 원픽셀에서 각 숫자의 획을 육안으로 구별함"
+  },
+  {
+    "token": "ab6205bb16c3bdaaa7d8",
+    "sha256": "fad46b87ed76752f8467e9f7e78f866dc171f678eff9ac3604087e1b649e949c",
+    "status": "numeric",
+    "text": "100",
+    "reason": "익명 원픽셀에서 각 숫자의 획을 육안으로 구별함"
+  },
+  {
+    "token": "ac916f50490bb2cce386",
+    "sha256": "07de510af7c74661930818580d2b2f75b192ddf3d6e77783ebe7d07753e45658",
+    "status": "numeric",
+    "text": "107",
+    "reason": "익명 원픽셀에서 각 숫자의 획을 육안으로 구별함"
+  },
+  {
+    "token": "c02425a45393416de1e8",
+    "sha256": "544d3a9a2545e17afce2aed22a02115688f5451f9fb2d82a08ffb6a72bd82ac7",
+    "status": "numeric",
+    "text": "44",
+    "reason": "익명 원픽셀에서 각 숫자의 획을 육안으로 구별함"
+  },
+  {
+    "token": "c4b7f4616475999bc031",
+    "sha256": "4b5464000c5314ca93fcc211e2f7e0d4ba81fc27c2e2a7c6c342d0b89e345ba4",
+    "status": "numeric",
+    "text": "33",
+    "reason": "익명 원픽셀에서 각 숫자의 획을 육안으로 구별함"
+  }
+]

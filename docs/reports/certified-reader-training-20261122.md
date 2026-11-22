@@ -91,3 +91,30 @@ $c = @(2026112001,2026112002,2026112003) | ForEach-Object { "$d/reader_v2_extend
 & $py -B assets_dev/train/compare_frozen_reader.py --cache "$d/stack_diagnosis_20261120_canonical" --validation-set "$b/val" --out "$d/reader_v2_extended_comparison_20261122" @c
 & $py -B assets_dev/train/report_reader_extension.py --diag $d --out "$d/reader_v2_extension_pairs_20261122.json"
 ```
+
+### 기존 합성 전용 모델에서 시작한 소규모 탐색
+
+같은 B best 체크포인트에서 두 팔을 시작했다. 시드 2026112001의
+고정 배치 앞 96개에 대해 Adam 학습률 0.0001로 맞췄다.
+공통 빈 크롭 순서를 유지했다. 두 팔 모두 96회 업데이트를 기록했다.
+CUDA CTC 역전파의 결정론을 강제한 최초 실행은 오류로 끝났다.
+새 경로에서 두 팔 모두 Torch의 `warn_only=True` 조건으로 실행했다.
+개별 업데이트의 비트 단위 재현성은 확인하지 않았다.
+
+| 팔 | 값 라벨 있는 207장 정답 / 오답 / 미확정 | 무라벨 31장 확정 |
+|---|---:|---:|
+| 원래 B best | 116 / 4 / 87 | 9 |
+| 기존 GEN9만 추가 학습 | 112 / 9 / 86 | 11 |
+| GEN9와 새 숫자 41개 추가 학습 | 119 / 7 / 81 | 16 |
+
+새 숫자를 추가한 단일 시드는 원래 B보다 정답 3건과 오답 확정 3건이
+늘었다. 숫자 119건과 오답 7건을 함께 고려해 채택하지 않았다. 두 팔의
+합성 검증은 숫자 10/10과 빈 크롭 4/4였다. 기존 B는 GEN9 관련
+자료를 이미 학습한 이력이 있으므로 이 합성 검증은 배포 성능의 근거로
+사용하지 않는다.
+
+```powershell
+$o = "$d/certified_reader_warmstart_20261122_v2"
+& $py -B -u assets_dev/train/probe_certified_reader_warmstart.py --diag $d --out $o
+& $py -B assets_dev/train/compare_frozen_reader.py --cache "$d/stack_diagnosis_20261120_canonical" --validation-set "$b/val" --out "$d/certified_reader_warmstart_scores_20261122" "$o/gen9/last.pt" "$o/v2/last.pt"
+```
