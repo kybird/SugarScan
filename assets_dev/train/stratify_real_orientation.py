@@ -5,8 +5,9 @@
 절대각 기준으로 0~30/30~45/45~60/60~90/90+(하한 포함) 층화한다.
 
 출처 등급(등급 없는 각도는 층화에 쓰지 않는다):
-- verified_axis: 사람이 그린 축정렬 밴드 쿼드(DC238 207·Datumo 350) —
-  쿼드 네 모서리가 축정렬이면 표시 방향 절대각 0° 의 증거.
+- ~~verified_axis~~ → **unknown 정정(2026-11-22 Codex)**: 라벨 도구가 축정렬
+  상자만 그리므로 축정렬 밴드 쿼드는 실제 밴드가 기울어져도 축정렬로 나온다 —
+  각도 0° 의 증거가 아니다. 축정렬 쿼드 전부 unknown 처리, 태그만 별도 유지.
 - verified_tag: 사람 rot45(약 45°)·rot90 태그(DC238) — 측정각이 아니라
   태그층으로만 기록(tag~45/tag~90).
 - predicted_quad: gmscreen_quads.jsonl — score 가 붙은 예측 쿼드(폐기
@@ -94,14 +95,12 @@ def main():
         stem = r["id"].split("/", 1)[1]
         t = tags.get(stem, [])
         grade, strata, angle = "unknown", ["unknown"], None
-        if r.get("quad") is not None:
-            if quad_axis_aligned(r["quad"]):
-                grade, angle = "verified_axis", 0.0
+        # 축정렬 쿼드는 각도 증거 아님(2026-11-22 Codex 정정) — unknown 유지
         if "rot90" in t:
             grade, strata = "verified_tag", ["tag~90"]
         elif "rot45" in t:
             grade, strata = "verified_tag", ["tag~45"]
-        elif grade == "verified_axis":
+        elif False:
             strata = [stratum(angle)]
         dc_rows.append(dict(id=r["id"], corpus="dc238", grade=grade, angle=angle, strata=strata, tags=t))
 
@@ -114,9 +113,7 @@ def main():
         gid = dt_index.get(b["id"])
         if gid is None:
             continue
-        grade, angle = "unknown", None
-        if quad_axis_aligned(b["quad"]):
-            grade, angle = "verified_axis", 0.0
+        grade, angle = "unknown", None   # 축정렬 쿼드=각도 증거 아님(정정)
         gq = gms.get(b["id"])
         pred_angle = top_edge_angle(gq["quad"]) if gq else None
         dt_rows.append(dict(id=b["id"], corpus="datumo", grade=grade, angle=angle,

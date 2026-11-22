@@ -333,6 +333,9 @@ LOWC_P = 0.12
 # GEN5 축 게이트(2026-11-16 DC238 재판으로 확정, doc/raw/2026-11-16.md Case 5).
 # 전부 기본 OFF — 켜지 않으면 기존 출력과 바이트 동일(별도 rng 스트림만 씀).
 LOWC_GRAIN = False     # 저대비(c<0.40) 행에 렌더 시 센서 그레인 결합
+STROKE_IDS = False     # 획 ID 평면(2026-11-22 glyph-mask 인증): 켜면 값 숫자의
+                       # 성분별 ID 를 glyph_plane 과 같은 변환 사슬로 남긴다.
+                       # 픽셀·난수 불변 — 인증 렌더에서만 켠다.
 WRINKLE_GLARE_P = 0.0  # 주름 플라스틱 반사(구조화 글레어) 발생 확률
 _GRAIN_SEED = 0x5A17C0DE
 _WRINKLE_SEED = 0x0BADC0DE
@@ -650,8 +653,35 @@ def _seg7_masks(variant, dh, w_target, glyph_cache):
     return out
 
 
+def _paint_stroke_ids(stroke_plane, mask, x, y, base, reg, ch, feat, hh=None, ww=None):
+    """배치된 글리프 마스크의 연결요소에 base+1.. ID 를 칠하고 등록한다.
+    인증(glyph-mask) 전용 — 픽셀·난수 흐름에 영향 없음."""
+    m = mask.astype(np.uint8)
+    n_, lab = cv2.connectedComponents(m)
+    ids = []
+    k = 0
+    for i in range(1, n_):
+        sel = lab == i
+        if sel.sum() < 4:
+            continue
+        k += 1
+        sid = base + k
+        h2 = hh if hh is not None else sel.shape[0]
+        w2 = ww if ww is not None else sel.shape[1]
+        region = stroke_plane[y:y + sel.shape[0], x:x + sel.shape[1]]
+        if region.size:
+            region[:min(region.shape[0], sel.shape[0]),
+                   :min(region.shape[1], sel.shape[1])][
+                sel[:region.shape[0], :region.shape[1]]] = sid
+        ids.append(sid)
+    if reg is not None:
+        reg.append(dict(ch=ch, x=int(x), y=int(y), ids=ids,
+                        feat=feat if isinstance(feat, dict) else None))
+
+
 def _draw_digit_uniform(img, x, y, dh, ch, w_target, ink, variant, glyph_cache,
-                        plane=None, feat=None):
+                        plane=None, feat=None, stroke_plane=None,
+                        stroke_base=0, stroke_reg=None):
     """숫자 한 자 — DSEG 마스크를 '균일 x-압축' 하나로 세운다(결함 (1)(2) 대응).
     w_target 은 '8' 기준 목록 폭. 같은 패널의 모든 글리프가 같은 sx 를 쓰므로
     상대 폭('1' 이 좁고 '8' 이 넓음)이 보존되고, 글리프는 모두 같은 평면 위에
@@ -728,6 +758,9 @@ def _draw_digit_uniform(img, x, y, dh, ch, w_target, ink, variant, glyph_cache,
             if plane is not None:
                 preg = plane[y:y + dh, x:x + w_target]
                 preg[:hh, :ww][mcv[:hh, :ww]] = 255
+            if stroke_plane is not None:
+                _paint_stroke_ids(stroke_plane, mcv, x, y, stroke_base,
+                                  stroke_reg, ch, feat, hh, ww)
             return
         # 세그 분해 실패(폰트 이상 등) — 빈칸보다 구경로가 낫다. 아래로 흘러
         # 간다.
@@ -745,6 +778,9 @@ def _draw_digit_uniform(img, x, y, dh, ch, w_target, ink, variant, glyph_cache,
     if plane is not None:
         preg = plane[y:y + dh, gx:gx + w_ch]
         preg[:hh, :ww][m[:hh, :ww]] = 255
+    if stroke_plane is not None:
+        _paint_stroke_ids(stroke_plane, m, gx, y, stroke_base,
+                          stroke_reg, ch, feat, hh, ww)
 
 
 def _dot_time_text(rng, fmt_i=None, fmts=None, widest=False):
@@ -2063,6 +2099,8 @@ def _render_once(value, rng, profile, pid, inverted, scene="panel", trait=None,
     _band_reflect = [0]     # 이 장에 밴드 직격 반사광이 들어갔는가(매니페스트용)
     _comp_print = [0]       # 이 장에 경쟁 인쇄가 들어갔는가(매니페스트용)
     glyph_plane = np.zeros((H, W), np.uint8)
+    stroke_plane = np.zeros((H, W), np.int32) if STROKE_IDS else None
+    stroke_reg = [] if STROKE_IDS else None
     # skip_digits(2026-11-15 거절 학습 리뷰 상-1): 꺼짐 변형은 숫자를 그리기
     # **전에** 글리프 렌더를 건너뛴다(설계 §1 표 3행 원문). 드로우 함수들은
     # rng 를 소비하지 않으므로 건너뛰어도 난수 흐름이 그대로다 — 같은 시드의
@@ -2079,7 +2117,9 @@ def _render_once(value, rng, profile, pid, inverted, scene="panel", trait=None,
                 _f = seg_feat[1]
             _draw_digit_uniform(img, x0 + j * pitch, y0, dh, ch, glyph_w,
                                 ink_digit, variant, glyph_cache,
-                                plane=glyph_plane, feat=_f)
+                                plane=glyph_plane, feat=_f,
+                                stroke_plane=stroke_plane,
+                                stroke_base=(j + 1) * 16, stroke_reg=stroke_reg)
         for j in range(lead):           # 빈 슬롯 잔상 — 쿼드 안(필드 전체 폭)
             gx_ = x0 - (lead - j) * pitch if align != "left" \
                 else x0 + field_w + j * pitch
@@ -3248,6 +3288,9 @@ def _render_once(value, rng, profile, pid, inverted, scene="panel", trait=None,
         img = cv2.resize(img, (nw, nh), interpolation=cv2.INTER_AREA)
         body_mask = cv2.resize(body_mask, (nw, nh), interpolation=cv2.INTER_AREA)
         glyph_plane = cv2.resize(glyph_plane, (nw, nh), interpolation=cv2.INTER_NEAREST)
+        if stroke_plane is not None:
+            stroke_plane = cv2.resize(stroke_plane, (nw, nh),
+                                       interpolation=cv2.INTER_NEAREST).astype(np.int32)
         quad *= np.float32([sx, sy])
         code_boxes = [[r[0]*sx, r[1]*sy, r[2]*sx, r[3]*sy] for r in code_boxes]
         px0, px1, py0, py1 = px0*sx, px1*sx, py0*sy, py1*sy
@@ -3534,6 +3577,8 @@ def _render_once(value, rng, profile, pid, inverted, scene="panel", trait=None,
     quad = np.stack([np.clip(quad[:, 0], 0, W - 1),
                      np.clip(quad[:, 1], 0, H - 1)], 1).astype(np.float32)
     glyph_warped = _warp_img(gp0, cv2.INTER_NEAREST, Mk, Mr, border=0)
+    stroke_warped = (_warp_img(stroke_plane, cv2.INTER_NEAREST, Mk, Mr, border=0)
+                     if stroke_plane is not None else None)
     # 유리(=실사진의 GM 화면 쿼드에 해당) 도 같은 행렬을 통과시킨다. 리더
     # 프레이밍이 이 쿼드에서 나온다 — 실사진 팔은 GM 쿼드 + BOX_MARGIN 이고
     # 합성도 같아야 한다(reader_onnx_spec.md 프레임 조립).
@@ -3626,6 +3671,8 @@ def _render_once(value, rng, profile, pid, inverted, scene="panel", trait=None,
                 profile=pid, inverted=bool(inverted), scene=scene_kind,
                 glyph_plane_check=round(gpc, 4),
                 glyph_warped=glyph_warped,
+                **({"stroke_plane": stroke_warped, "stroke_registry": stroke_reg}
+                   if STROKE_IDS else {}),
                 density=dens if dens is not None else 0.0,
                 bezel=body_text, margin=max(mg_t, mg_b, mg_l, mg_r),
                 margins=[mg_t, mg_b, mg_l, mg_r],
