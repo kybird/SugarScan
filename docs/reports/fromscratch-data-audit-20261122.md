@@ -6,8 +6,22 @@
 막는다** — 학습량(반복)과 고유 입력 수를 분리해 기록하고, 장면 그룹·근접
 중복 분리와 승인 타깃 게이팅을 실패 주입으로 검증했다.
 
-영구 자: `prepare_fromscratch_splits.py`(감사·분할·게이팅)·
-`make_fromscratch_review_pack.py`(사전 승인 큐).
+> **2026-11-22 Codex 재작업 판정 반영(v3)**: ①소스 멤버십+파일 해시만으로
+> 25k 양성을 legibility=readable 로 일괄 승인 불가 — **r009(GEN10B:
+> sg_2026117002_745_pos, 라벨 462)이 저대비·잡음·그림자로 전사 불가인
+> 반례**. 캘리브레이션 실측: r009 의 밴드 톤 범위 78 — 판독된 r005=55·
+> r003=68 보다 높아 **전역 톤 지표로 분리 불가**(불가독은 국소 현상).
+> 따라서 양성 reader 타깃은 기본 **보류(ignore)**, 사람 전사 확인 11행만
+> numeric(검수 sha `3638cd8f…`). 동일 그룹 B/C 변형은 개별 픽셀 검수 없이
+> 전파 승인 금지. ②GT 상자를 `actual_pred_box` 에서 분리해 `gt_source_box`
+> 로 명명(예측 상자가 아님). ③분할 교차짝 강등을 1패스로 끝내지 않고
+> **재계산 루프로 잔여 0 확정** — 2라운드·총 208그룹 강등, 최종 train
+> 14,608 / val 1,392, 잔여 교차 0. ④음성 12장 전부 주 혈당값 근거 없음
+> 확인(r017=영수증 4.26, r016/020/024=LCD 보조 숫자) — reader blank 로
+> 변환하지 않음(규약 R2 유지). ⑤크롭 해시 사슬을 **BandCrops 실경로
+> (±2px 패드·int 절단)**와 정합. ⑥첫 학습 배치 11건을 로더 적용 후 확정
+> 크롭/텐서로 재요청(`first_batch_queue/`, 봉인 sha `da37d30b…`).
+> 경계 절단(로더 프레임 폴백) 행은 0건.
 
 ## 풀과 분리 (AC#1)
 
@@ -15,18 +29,21 @@
 그룹 16,000**(GEN10B·C 는 같은 그룹의 렌더 변형 — 같은 분할 쪽으로 함께
 움직인다). 시드 20261122, 검증 10%.
 
-| 항목 | 결과 |
+| 항목 | 결과(v3) |
 |---|---|
-| 그룹 분할 | train 14,605 / val 1,395 |
-| 분할 교차 근접짝(dhash≤8) | **5,063짝 발견 → val 쪽 그룹을 train 으로 강등**(강등 후 교차 0) |
+| 그룹 분할 | train 14,608 / val 1,392(교차 강등 루프 2라운드·총 208그룹 → **잔여 교차 0 재계산 확정**) |
 | DC238 실촬 원본 근접 | **0건**(보호 평가 집합과 픽셀 수준 분리) |
 | GEN9 인증 검증 16그룹 | train 에서 **제외**(누출 방지, 48행) |
-| 최종 타깃 | train 76,638 / val 7,314 (계약 위반 0 — 83,952행 전수) |
+| 최종 타깃 | 83,952행 전수 계약 위반 0 — numeric **11**(전사 확인)·양성 보류 27,989·음성 ignore |
+| GT 상자 필드 | `gt_source_box`(예측 상자와 분리) |
 
-타깃 증거 방식: `certified_render_source`(매니페스트 렌더 원값 직결) +
-전 positive 행에 원본 PNG SHA·박스 크롭 SHA·144×96 텐서 SHA 사슬. 음성
-(no_device·off_lcd)은 장면 수준 음성이며 리더 타깃은 **ignore** — 문맥 없는
-크롭을 blank 로 쓰지 않는다(타깃 규약 R2/R4).
+타깃 증거 방식: numeric 11행만 전사 검수 해시와 크롭/텐서 SHA 사슬
+(BandCrops 실경로 ±2px 패드 정합). 양성 나머지는 **보류(ignore,
+pending_certification)** — 소스 멤버십+해시로 readable 을 주지 않는다.
+음성(no_device·off_lcd)은 장면 수준 음성이며 리더 타깃은 **ignore** —
+문맥 없는 크롭을 blank 로 쓰지 않는다(타깃 규약 R2/R4). 로더 경로 양성
+크롭 톤 분포(기각/보류 근거 기록): 최소 15·p10 62·중앙 105·최대 231 —
+전역 문턱으로 r009 분리 불가 확인.
 
 **실패 주입 5/5 기각**: 소수 라벨(8.6)·모델 전사 근거·분할 교차 쌍둥이·
 glucose blank·음성 numeric — 전부 규약이 거부함.
@@ -69,9 +86,13 @@ off_lcd/no_device 프레임 12, 무작위 순서). 공개 `manifest_public.json`
 
 ```powershell
 $py = 'C:/Users/admin/miniconda3/envs/melotts/python.exe'
-& $py -B assets_dev/train/prepare_fromscratch_splits.py --out assets_dev/train/_diag/fromscratch_data_20261122
-& $py -B assets_dev/train/make_fromscratch_review_pack.py --audit assets_dev/train/_diag/fromscratch_data_20261122/fromscratch_audit.json --out assets_dev/train/_diag/fromscratch_data_20261122/review
+& $py -B assets_dev/train/prepare_fromscratch_splits.py --out assets_dev/train/_diag/fromscratch_data_20261122_v3
+& $py -B assets_dev/train/make_first_batch_queue.py --audit assets_dev/train/_diag/fromscratch_data_20261122_v3/fromscratch_audit.json --out assets_dev/train/_diag/fromscratch_data_20261122_v3/first_batch_queue
 ```
+
+초판·2판 감사는 `_diag/fromscratch_data_20261122{,_v2}/` 에 보존(초판 큐
+24행 포함). 첫 배치 재요청 큐: `first_batch_queue/` 11행 무표시 144×96 —
+공개 `manifest_public.json`·봉인 sha `da37d30b…`.
 
 해시: 스크립트 `b1045491…`·세 코퍼스 매니페스트(`fromscratch_audit.json`
 `hash_bindings`)·동결 원본은 수정하지 않았다.

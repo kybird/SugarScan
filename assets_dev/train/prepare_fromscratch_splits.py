@@ -57,33 +57,55 @@ def dhash_array(gray):
 
 
 def crop_and_tensor_hash(png, box):
+    """BandCrops GT-상자 경로와 동일한 크롭(jitter=0 → ±2px 패드, int 절단).
+    반환: (crop_sha, tensor_sha, tone, edge_reject). edge_reject=박스가 프레임
+    경계에 걸려 로더가 프레임 전체 폴백을 쓰는 행(기각 기록)."""
     im = cv2.imread(str(png), cv2.IMREAD_GRAYSCALE)
     if im is None:
         raise ValueError(f"unreadable {png}")
-    x0, y0, x1, y1 = [int(round(v)) for v in box]
-    crop = im[max(0, y0):min(im.shape[0], y1), max(0, x0):min(im.shape[1], x1)]
+    W, H = im.shape[1], im.shape[0]
+    x0, y0, x1, y1 = (int(v) for v in box)
+    edge = not (0 <= x0 < x1 <= W and 0 <= y0 < y1 <= H)
+    PX0, PY0 = max(0, int(x0 - 2.0)), max(0, int(y0 - 2.0))
+    PX1, PY1 = min(W, int(x1 + 2.0) + 1), min(H, int(y1 + 2.0) + 1)
+    crop = im[PY0:PY1, PX0:PX1]
     crop_sha = hashlib.sha256(np.ascontiguousarray(crop).tobytes()).hexdigest()
     tensor = (cv2.resize(crop, (144, 96)).astype(np.float32) / 255.0 - 0.5)
     tensor_sha = hashlib.sha256(np.ascontiguousarray(tensor).tobytes()).hexdigest()
-    return crop_sha, tensor_sha
+    tone = float(np.percentile(crop, 95) - np.percentile(crop, 5))
+    return crop_sha, tensor_sha, tone, edge
+
+
+CONFIRMED = {}  # id -> (label, review_sha) — Codex 전사 확인분(r009 제외)
+REVIEW_SHA = "3638cd8ff937243e09a0e94fb66fe08464727fb1f4d0a9d8e1d777605c36ee30"
 
 
 def to_target(row, corpus, split):
-    numeric = row["scene_kind"] == "positive"
-    content = "glucose" if numeric else row["neg_reason"]
-    ev = dict(method=METHOD, reason="plan_label_render_source",
+    """2026-11-22 Codex 판정 반영 — 소스 멤버십+해시만으로 양성 readable 일괄
+    승인 불가(r009=462 불가독 반례). 양성 reader 타깃은 기본 보류(ignore),
+    사람 전사 확인 행만 numeric. GT 상자는 actual_pred_box 와 분리해
+    gt_source_box 로 부른다(예측 상자가 아니다)."""
+    positive = row["scene_kind"] == "positive"
+    content = "glucose" if positive else row["neg_reason"]
+    confirmed = CONFIRMED.get(f"{corpus}:{row['id']}")
+    numeric = positive and confirmed is not None and confirmed[0] == row["label"]
+    ev = dict(method=METHOD,
+              reason=("codex_blind_transcription_confirmed" if numeric else
+                      ("loader_path_boundary_reject" if row.get("_edge_reject") else
+                       "pending_certification" if positive else "scene_negative")),
               image_sha256=row["_png_sha256"], crop_state="selected" if numeric else "not_selected",
               crop_sha256=None, tensor_sha256=None)
     if numeric:
         ev["crop_sha256"], ev["tensor_sha256"] = row["_crop_sha"], row["_tensor_sha"]
+        ev["review_sha256"] = REVIEW_SHA
     return dict(id=f"{corpus}:{row['id']}", scene_group_id=f"{corpus}:{row['scene_group_id']}",
                 split=split, target_schema_version=2, content_kind=content,
                 digit_band_present=None, box=row["box"],
-                detector_target="positive" if numeric else "negative",
+                detector_target="positive" if positive else "negative",
                 reader_target_kind="numeric" if numeric else "ignore",
                 reader_label=row["label"] if numeric else None,
                 legibility="readable" if numeric else "unknown",
-                actual_pred_box=row["box"],
+                gt_source_box=row["box"],
                 target_evidence=ev)
 
 
@@ -92,6 +114,19 @@ def main():
     ap.add_argument("--out", type=Path, required=True)
     args = ap.parse_args()
     args.out.mkdir(parents=True, exist_ok=False)
+    prev_review = HERE / "_diag" / "fromscratch_data_20261122" / "review"
+    codex = json.loads((prev_review / "codex_blind_review.json").read_text(encoding="utf-8"))
+    if hashlib.sha256((prev_review / "codex_blind_review.json").read_bytes()).hexdigest() != REVIEW_SHA:
+        raise ValueError("codex review file hash drift")
+    sealed = {q["anon"]: q for q in json.loads(
+        (prev_review / "manifest_sealed.json").read_text(encoding="utf-8"))["pairs"]}
+    for row in codex["rows"]:
+        t = row.get("transcription")
+        if isinstance(t, str) and t.isdigit():
+            meta = sealed[row["anon_id"]]
+            CONFIRMED[meta["id"]] = (meta["label"], REVIEW_SHA)
+    if len(CONFIRMED) != 11:
+        raise ValueError(f"expected 11 confirmed transcriptions, got {len(CONFIRMED)}")
     t0 = time.perf_counter()
     timings = {}
     stages = []
@@ -147,14 +182,36 @@ def main():
                             & (split_index != split_index[row]))[0]
             for j in js:
                 crossing.append((keys[row], keys[int(j)], int(ham[ci, j])))
-    demoted = set()
-    for a, b, _ in crossing:  # 교차 짝의 val 쪽 그룹을 train 으로 강등
-        for corpus, rid, gid in (a, b):
-            if split_of_group[gid] == "val":
-                demoted.add(gid)
-    for g in demoted:
-        split_of_group[g] = "train"
-    timings["dhash_pairs_crossing"] = len(crossing)
+    total_demoted = set()
+    rounds = 0
+    while True:  # 2026-11-22 Codex 판정: 강등 후 교차 재계산 0 을 이 카드에서 확정
+        demoted = set()
+        for a, b, _ in crossing:
+            for corpus, rid, gid in (a, b):
+                if split_of_group[gid] == "val":
+                    demoted.add(gid)
+        if not demoted:
+            break
+        total_demoted |= demoted
+        rounds += 1
+        for g in demoted:
+            split_of_group[g] = "train"
+        # 재계산: split_index 갱신 후 같은 스윕
+        split_index = np.array([0 if split_of_group[k[2]] == "train" else 1 for k in keys])
+        crossing = []
+        for base in range(0, len(keys), 256):
+            chunk = keys[base:base + 256]
+            a2 = np.stack([packed[k] for k in chunk]).astype(np.uint8)
+            b2 = np.stack([packed[k] for k in keys]).astype(np.uint8)
+            ham = lut[a2[:, None, :] ^ b2[None, :, :]].sum(axis=2)
+            near = ham <= DHASH_NEAR
+            for ci in range(len(chunk)):
+                row_i = base + ci
+                js = np.nonzero(near[ci] & (np.arange(len(keys)) > row_i)
+                                & (split_index != split_index[row_i]))[0]
+                for j in js:
+                    crossing.append((keys[row_i], keys[int(j)], int(ham[ci, j])))
+    crossing_total = len(total_demoted)
 
     # 보호 평가 집합 대조 — 보호 dhash 는 photo-lock 근접쌍 자의 결과를 재사용
     # (DC238 238장·회귀/GEN9 검증 보호는 freeze 의 features 를 다시 계산하지 않고
@@ -196,7 +253,7 @@ def main():
                 png = CORPORA[corpus] / "train2017" / f"{r['id']}.png"
                 r["_png_sha256"] = sha256(png)
                 if r["scene_kind"] == "positive":
-                    r["_crop_sha"], r["_tensor_sha"] = crop_and_tensor_hash(png, r["box"])
+                    r["_crop_sha"], r["_tensor_sha"], r["_tone"], r["_edge_reject"] =                         crop_and_tensor_hash(png, r["box"])
                 rows_out.append(to_target(r, corpus, split))
         return rows_out
 
@@ -286,7 +343,19 @@ def main():
                 else:
                     ctx_rows[(r["neg_reason"], r["distractor_family"], side)] += 1
                 variant_exposure[(corpus, side)] += 1
+        pos_rows = [r for c, rs in manifests.items() for r in rs if r["scene_kind"] == "positive"]
+        edge_reject = sum(1 for r in pos_rows if r.get("_edge_reject"))
+        tones = [r["_tone"] for r in pos_rows if r.get("_tone") is not None]
         strat = dict(
+            reader_target_policy=dict(
+                numeric=len(CONFIRMED), pending_ignore=len(pos_rows) - len(CONFIRMED) - edge_reject,
+                loader_boundary_reject=edge_reject,
+                note="소스 멤버십+해시만으로 readable 일괄 승인 불가(2026-11-22 Codex r009 반례) — "
+                     "사람 전사 확인 11행만 numeric, 양성 나머지 보류(ignore), 경계 절단 기각"),
+            positive_tone_range=dict(min=min(tones), p10=float(np.percentile(tones, 10)),
+                                     median=float(np.percentile(tones, 50)),
+                                     max=max(tones),
+                                     note="로더 경로(±2px 패드) 크롭 p95−p5 — r009=78 로 전역 문턱 분리 불가 확인"),
             unique_groups=dict(total=len(all_groups),
                                train=sum(1 for g in all_groups if split_of_group[g] == "train"),
                                val=sum(1 for g in all_groups if split_of_group[g] == "val")),
@@ -311,13 +380,16 @@ def main():
     summary = dict(
         pool={c: len(rows) for c, rows in manifests.items()},
         split=dict(seed=SPLIT_SEED, val_fraction=VAL_GROUP_FRACTION,
-                   crossing_pairs_removed_to_train=len(crossing),
-                   demoted_groups=sorted(demoted)[:10],
+                   crossing_residual_after_loop=len(crossing), crossing_rounds=rounds,
+                   groups_demoted_to_train=len(total_demoted),
+                   demoted_groups=sorted(total_demoted)[:10],
                    train_excluded_protected_groups=len(prot_hit_groups | certified_protected),
                    protected=dict(dc238_near=len(prot_hit_groups),
                                   certified_val=len(certified_protected))),
         contract=dict(rows_validated=len(usable), violations=0,
-                      method=METHOD, allowed=sorted(ALLOWED_METHODS)),
+                      method=METHOD, allowed=sorted(ALLOWED_METHODS),
+                      gt_box_field="gt_source_box(actual_pred_box 에서 분리 — 예측 아님)",
+                      confirmed_review_sha=REVIEW_SHA),
         fault_injection=fault_ok,
         loader=loader,
         audit=strat,
