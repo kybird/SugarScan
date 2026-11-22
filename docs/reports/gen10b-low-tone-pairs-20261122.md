@@ -39,3 +39,32 @@ $d = 'assets_dev/train/_diag'
 
 출력의 `result.json`에 원본과 생성 PNG의 해시, 크롭 좌표, 장면 ID,
 프로파일, 변환 계수 및 같은 자의 재측정 결과가 있다.
+
+## 고정 B640+Bbest 추론
+
+두 팔 16장을 동결된 체크포인트와 같은 게이트로 CPU에서 추론했다. 8쌍
+모두 검출 게이트를 통과했고 예측 상자 좌표와 최종 리더 크롭 해시는
+모든 쌍에서 달라졌다. 기존 리더 전처리의 크롭과 리사이즈를 사용했다.
+
+| 대조군 단계 → 수축군 단계 | 쌍 수 |
+|---|---:|
+| 확정 → 같은 숫자열 확정 | 4 |
+| 확정 → 리더 빈 문자열 | 2 |
+| 확정 → 확신도 미달 | 1 |
+| 확신도 미달 → 확정 | 1 |
+
+확정 수는 7장에서 5장으로 줄었다. 원 문자열이 바뀐 2건은 각각
+`437`, `221`에서 빈 문자열로 바뀌었다. 전체 프레임에서 밝기 범위를
+수축하는 조건에서 검출 상자와 숫자 판독이 함께 반응한 사례다. 계획에
+적힌 숫자는 사람이 확인하지 않았으므로 이 결과는 문자열 및 단계
+전이만 기록한다.
+
+```powershell
+$env:CUDA_VISIBLE_DEVICES = '-1'
+$p = 'C:/Users/admin/miniconda3/envs/melotts/python.exe'
+$d = 'assets_dev/train/_diag'
+& $p -B assets_dev/train/eval_band_tone_pairs.py --pairs "$d/gen10b_low_tone_pairs_20261122/result.json" --baseline-lock "$d/stack_diagnosis_20261120_canonical/baseline-lock.json" --out "$d/gen10b_low_tone_pairs_20261122/inference.json"
+```
+
+`inference.json`에 상자, 검출 점수와 면적, 실제 크롭 해시, 원
+문자열, 확신도, 확정값과 단계가 쌍별로 남아 있다.
