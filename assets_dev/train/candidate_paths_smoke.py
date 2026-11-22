@@ -177,8 +177,17 @@ class AuditedScenes:
             im = load_display(HERE / "synth_coco" / CTX_DIRS[corpus] / "train2017" / f"{rid}.png")
             x, r, dx, dy = frame_tensor(im)
             b = t["gt_source_box"]
-            box = None if b is None else [(b[0] - dx) / r, (b[1] - dy) / r,
-                                          (b[2] - dx) / r, (b[3] - dy) / r]
+            # 정방향 매핑(train_band.CocoBand 규약): lb = orig*r + pad.
+            # 2026-11-22 Codex 재작업 — 초판은 역식 (v-pad)/r 을 넣어 선택자
+            # 정답 위치가 어긋났다. 왕복 정합을 매 항목에 검사한다.
+            box = None if b is None else [b[0] * r + dx, b[1] * r + dy,
+                                          b[2] * r + dx, b[3] * r + dy]
+            if box is not None:
+                back = [(v - d) / r for v, d in zip(box, (dx, dy, dx, dy))]
+                if max(abs(back[i] - b[i]) for i in range(4)) > 1e-6:
+                    raise ValueError(f"forward-inverse mismatch: {t['id']}")
+                if not (0 <= box[0] < box[2] <= IN_SIZE and 0 <= box[1] < box[3] <= IN_SIZE):
+                    raise ValueError(f"gt box outside letterbox: {t['id']}")
             item = dict(x=x, box=box, positive=t["detector_target"] == "positive", id=t["id"])
             (self.pos if item["positive"] else self.neg).append(item)
 
@@ -278,11 +287,18 @@ def train_arm(arm, scenes, first_batch, out, device):
             same = torch.equal(a(scenes.pos[0]["x"].unsqueeze(0).to(device))[0],
                                b(scenes.pos[0]["x"].unsqueeze(0).to(device))[0])
     else:
+        restored[0].load_state_dict(st["sel"])
         restored[1].load_state_dict(st["rdr"])
-        a, b = models[1].eval(), restored[1].eval()
+        a_sel, b_sel = models[0].eval(), restored[0].eval()
+        a_rdr, b_rdr = models[1].eval(), restored[1].eval()
         with torch.no_grad():
-            same = torch.equal(a(first_batch[0]["tensor"].unsqueeze(0).to(device)),
-                               b(first_batch[0]["tensor"].unsqueeze(0).to(device)))
+            x0 = scenes.pos[0]["x"].unsqueeze(0).to(device)
+            o1, s1 = a_sel(x0)
+            o2, s2 = b_sel(x0)
+            same_sel = torch.equal(o1, o2) and torch.equal(s1, s2)
+            same = bool(same_sel and torch.equal(
+                a_rdr(first_batch[0]["tensor"].unsqueeze(0).to(device)),
+                b_rdr(first_batch[0]["tensor"].unsqueeze(0).to(device))))
     return dict(updates=updates, seconds=round(time.perf_counter() - t0, 1),
                 checkpoint=ck.name, checkpoint_sha256=sha256(ck),
                 restore_forward_identical=bool(same),
@@ -316,7 +332,7 @@ def classify_v2(score, fraction, text, conf, label):
     if positive:
         outcome = ("correct" if value == label["value"] else "wrong") if stage == "confirmed" else "unconfirmed"
     else:
-        outcome = "false_confirm" if stage == "confirmed" else "rejected"
+        outcome = "unlabeled_confirmed" if stage == "confirmed" else "rejected"
     return dict(stage=stage, value=value, positive=positive, outcome=outcome,
                 raw_correct=positive and text.isdigit() and int(text) == label["value"])
 
@@ -413,6 +429,22 @@ def main():
                                            note="경로 연결 기록 — 성적 해석 아님(120 update 경로 점검)")
         (args.out / f"{arm}_e2e_rows.json").write_text(
             json.dumps(rows, ensure_ascii=False, indent=2), encoding="utf-8")
+    # 재현: 학습 후 실배치에서 B 히트맵 최고점이 정답 상자 내부인지(지지율)
+    sel = CandidateBSelector().to(device).eval()
+    sel.load_state_dict(torch.load(args.out / "b_last.pt", map_location=device)["model"]["sel"])
+    inside = total = 0
+    with torch.no_grad():
+        for it in scenes.pos[:40]:
+            obj, _ = sel(it["x"].unsqueeze(0).to(device))
+            heat = torch.sigmoid(obj[0, 0])
+            yi, xi = divmod(int(heat.argmax()), heat.shape[1])
+            G = heat.shape[0]
+            cx, cy = (xi + .5) / G * IN_SIZE, (yi + .5) / G * IN_SIZE
+            if it["box"][0] <= cx <= it["box"][2] and it["box"][1] <= cy <= it["box"][3]:
+                inside += 1
+            total += 1
+    results["b_heatmap_support"] = dict(inside_gt_box=f"{inside}/{total}",
+                                        note="학습 후 실배치 히트맵 최고점의 정답 상자 내부율(좌표 수정 효과 재현)")
     results["constraints"]["peak_gpu_mb"] = int(torch.cuda.max_memory_allocated() / 1e6) if device == "cuda" else None
     results["hash_bindings"] = dict(script_sha256=sha256(Path(__file__)),
                                     audit_sha256=sha256(args.audit),

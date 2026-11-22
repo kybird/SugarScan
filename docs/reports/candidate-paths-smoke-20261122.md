@@ -53,6 +53,21 @@ $py = 'C:/Users/admin/miniconda3/envs/melotts/python.exe'
 12 + 승인 11행 144×96)을 역정규화 PNG 익명 무작위로. 공개
 `manifest_public.json`, 봉인 sha `84e8855e…`.
 
+> **2026-11-22 Codex 재작업 판정 반영(v2)**: ①**좌표 버그 수정** — 초판
+> AuditedScenes 가 정답 상자를 역식 `(v−pad)/r` 로 넣었다(정방향은
+> `v·r+pad`, `train_band.CocoBand` 규약). v2 는 정방향 매핑 + 항목별
+> 왕복 정합·letterbox 경계 검사로 통과. "B 전량 게이트 탈락=수렴 탓"
+> 결론은 철회(버그 오염). ②B 복원 동일성 검사에 selector 도 포함(양
+> 모듈 forward 완전 동일). ③무라벨 확정 어휘 `unlabeled_confirmed` 정합.
+> ④실배치 재현: **B 히트맵 최고점의 정답 상자 내부율 1/40**(좌표 수정
+> 후에도 120 update 로 위치 학습은 안 됨 — 관측 기록, 원인 결론 아님).
+> B 끝단: detector_gate 233·reader 4·value_gate 1. 좌표 영향 대표 B 예측
+> 크롭 10행(통과 5+탈락 상위 5) 익명 재요청 큐 `b_pred_queue/`(봉인 sha
+> `55a41874…`). 같은 120 step 예산·별도 경로(`_v2`) 재실행.
+> **숫자 표본 확장: Glyph mask 를 주 인증 경로로 확정**(렌더 활성획→광학→
+> 실제 리사이즈로 글자별·켜진 획별 커버리지, 대비/가림/경계절단 불명은
+> ignore, 취약층 균등 큐는 검산용, 최종 기준은 합성 보호 분할).
+
 ## 미검증·다음 단계 조건
 
 - 경로 점검 규모(120 update) 성적은 해석 불가 — 본 비교는 더 넓은 합성
