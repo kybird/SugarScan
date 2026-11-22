@@ -61,6 +61,7 @@ def quad_box(quad):
 
 
 def render_base(seed):
+    """정상 렌더와 skip_digits 짝 렌더를 같은 시드로 — 차분이 숫자 획 마스크."""
     options = dict(shared_numeric_layout=True, pose_scale=1.0, isolated_optics=True,
                    allow_clip_shot=False, min_band_frac=0.0)
     old = synth.PROCEDURAL_BG, synth.DISTRACT_LAYER, synth.DISTRACT_FAMILY
@@ -69,7 +70,14 @@ def render_base(seed):
         synth.DISTRACT_FAMILY = random.Random(f"{seed}:family").choice(synth.DISTRACTOR_FAMILIES)
         rng = random.Random(seed)
         value = synth.sample_value(rng)
-        return synth.render_panel(value, rng, scene="device", render_options=options)
+        full = synth.render_panel(value, rng, scene="device", render_options=options)
+        rng2 = random.Random(seed)
+        value2 = synth.sample_value(rng2)
+        bare = synth.render_panel(value2, rng2, scene="device", render_options=options,
+                                  skip_digits=True)
+        if full["profile"] != bare["profile"] or not np.allclose(full["quad"], bare["quad"]):
+            raise ValueError(f"skip_digits pairing drift: {seed}")
+        return full, bare
     finally:
         synth.PROCEDURAL_BG, synth.DISTRACT_LAYER, synth.DISTRACT_FAMILY = old
 
@@ -123,7 +131,7 @@ def main():
     pairs = []
     for s in range(SCENES):
         seed = SEED_BASE + s
-        base = render_base(seed)
+        base, bare = render_base(seed)
         control = base["panel"]
         if control.ndim == 3:
             control = cv2.cvtColor(control, cv2.COLOR_BGR2GRAY)
@@ -131,8 +139,21 @@ def main():
         quad = np.asarray(base["quad"], dtype=np.float32)
         box = quad_box(quad)
         gray = control
+        bare_gray = bare["panel"] if bare["panel"].ndim == 2 else cv2.cvtColor(bare["panel"], cv2.COLOR_BGR2GRAY)
+        digit_mask = gray != bare_gray
+        dys, dxs = np.nonzero(digit_mask)
+        digit_box = [float(dxs.min()), float(dys.min()), float(dxs.max()) + 1.0, float(dys.max()) + 1.0]
         cpng = args.out / f"s{s:02d}_control.png"
         cv2.imwrite(str(cpng), control)
+
+        def coverage(variant):
+            if variant.shape != gray.shape:
+                return None, None
+            changed = (variant != gray) & (~rotation_mask_safe)
+            inter = int((changed & digit_mask).sum())
+            return inter, (inter / digit_mask.sum() if digit_mask.sum() else 0.0)
+
+        rotation_mask_safe = np.zeros_like(digit_mask)  # 회전 짝은 전체 프레임 변형이라 제외
 
         def add(kind, variant, vbox, realized, note="", rotation=False):
             vpng = args.out / f"s{s:02d}_{kind}.png"
@@ -149,8 +170,11 @@ def main():
                 _, _, outside_ok = region_hash_outside(gray, vgray, bbox)
             elif changed == 0:
                 outside_ok = True
+            inter, cov = coverage(vgray) if not rotation else (None, None)
             pairs.append(dict(
                 scene=seed, pair=f"s{s:02d}:{kind}", axis=kind.split("_")[0], rotation=bool(rotation),
+                digit_mask_pixels=int(digit_mask.sum()), digit_box=digit_box,
+                digit_hit_pixels=inter, digit_coverage=cov,
                 control_png=cpng.name, control_sha256=sha256_file(cpng),
                 variant_png=vpng.name, variant_sha256=sha256_file(vpng),
                 changed_pixels=changed, diff_bbox=bbox,
@@ -209,11 +233,35 @@ def main():
         # 반사/획 그림자 — 고정 rng, 효과 국소성은 차분 bbox 밖 해시로 검증
         vbox = box
         refl = add_band_reflection(gray.copy(), random.Random(seed ^ 0x51F1), box)
-        add("reflection_band", refl, vbox, dict(effect="add_band_reflection", rng_seed=int(seed ^ 0x51F1)))
+        add("reflection_band", refl, vbox, dict(effect="add_band_reflection", rng_seed=int(seed ^ 0x51F1),
+                                                placement="band_box(숫자 밖 포함 가능)"))
         shadow = add_band_shadow(gray.copy(), random.Random(seed ^ 0x5BAD), box)
-        add("stroke_shadow_band", shadow, vbox, dict(effect="add_band_shadow", rng_seed=int(seed ^ 0x5BAD)))
+        add("stroke_shadow_band", shadow, vbox, dict(effect="add_band_shadow", rng_seed=int(seed ^ 0x5BAD),
+                                                     placement="band_box(숫자 밖 포함 가능)"))
         streak = add_shadow_streak(gray.copy(), random.Random(seed ^ 0x57E), box)
-        add("stroke_shadow_streak", streak, vbox, dict(effect="add_shadow_streak", rng_seed=int(seed ^ 0x57E)))
+        add("stroke_shadow_streak", streak, vbox, dict(effect="add_shadow_streak", rng_seed=int(seed ^ 0x57E),
+                                                      placement="band_box(숫자 밖 포함 가능)"))
+
+        # 숫자 직격 앵커 — 효과 상자를 숫자 획 bbox 에 고정(2026-11-22 Codex 재작업 판정).
+        # 채택 기준: 변화 픽셀과 획 마스크의 교집합 커버리지 >= 0.30. 못 미치면
+        # rng 시드를 바꿔 최대 6회 재시도하고 시도 횟수를 기록한다.
+        def anchored(kind, apply_effect, tag):
+            for attempt in range(6):
+                eseed = (seed ^ 0xD1617) + attempt
+                variant = apply_effect(gray.copy(), random.Random(eseed), digit_box)
+                inter, cov = coverage(variant)
+                if cov is not None and cov >= 0.30:
+                    add(kind, variant, digit_box,
+                        dict(effect=tag, rng_seed=eseed, placement="digit_bbox 고정",
+                             digit_coverage=round(cov, 4), attempts=attempt + 1))
+                    return
+            add(kind, variant, digit_box,
+                dict(effect=tag, rng_seed=eseed, placement="digit_bbox 고정(기준 미달)",
+                     digit_coverage=round(cov, 4), attempts=6), note="coverage<0.30")
+
+        anchored("reflection_digit", lambda im, r, b: add_band_reflection(im, r, b), "add_band_reflection")
+        anchored("stroke_shadow_digit", lambda im, r, b: add_band_shadow(im, r, b), "add_band_shadow")
+        anchored("stroke_streak_digit", lambda im, r, b: add_shadow_streak(im, r, b), "add_shadow_streak")
 
     axes = Counter(p["axis"] for p in pairs)
     invalid = [p["pair"] for p in pairs

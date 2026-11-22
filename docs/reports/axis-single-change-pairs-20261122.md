@@ -4,6 +4,15 @@
 실촬 혈당값 판독을 재설계한다)의 산출물이다. **합성기의 제어 축이 저장된
 이미지에 실제로 반영되는지**를 같은 장면의 단일 변화 짝으로 확인한다.
 
+> **2026-11-22 Codex 재작업 판정 반영(v2)**: 초판의 반사·그림자 짝은
+> 효과 상자를 밴드 상자에 뒀다 — 눈검 결과 숫자 직격은 반사 1/6·밴드 그림자
+> 1/6·스트릭 4/6뿐이었다(초판 보존: `_diag/axis_single_change_pairs_20261122/`,
+> 판정 파일 `codex_blind_readings.json` sha `3b89a3e1…`·
+> `codex_axis_placement_review.json`). v2 는 **숫자 획 마스크(skip_digits
+> 짝 렌더 차분)에 효과 상자를 고정**하고 교집합 커버리지로 배치를 증명한다.
+> 밴드 상자 배치 짝은 "숫자 밖 포함 가능" 라벨로 대조용으로 남긴다(직격
+> 양성으로 세지 않는다).
+
 기존 자가 이미 검증한 축 짝(이 카드의 실행 기준):
 
 | 축 | 자 | n | 검증 |
@@ -14,9 +23,23 @@
 | 원경(줌) | [원경 짝실험](far-reader-pair-audit-20261122.md) | 10 | 쿼드 중심 오차 0.000021px |
 
 이번에 만든 축(기존 자가 없던 것): **방향(정수 90° 회전 12짝)·광학(블러
-0.6/1.2·잡음 σ6, 18짝)·반사(밴드 직격 반사광 6짝)·획 그림자(밴드 직격 그림자
-6·캐스트 스트릭 6)** — 6장면 × 8변형 = 48짝. 영구 자:
+0.6/1.2·잡음 σ6, 18짝)·반사(밴드 상자 6+숫자 직격 6)·획 그림자(밴드 그림자
+6+숫자 직격 6·캐스트 스트릭 6+숫자 직격 6)** — 6장면 × 11변형 = **66짝(v2)**.
+숫자 획 마스크는 같은 시드의 `skip_digits` 짝 렌더 차분(프로파일·쿼드 동일
+검증)에서 얻고, 직격 앵커 짝은 **변화 픽셀 ∩ 획 마스크 커버리지 ≥ 0.30**을
+충족할 때까지 최대 6회 시드 재시도(시도 횟수 기록). 영구 자:
 `prepare_axis_single_change_pairs.py`·`make_axis_pair_review_pack.py`.
+
+## 숫자 직격 커버리지 (v2 실측)
+
+| 짝 종류 | 커버리지(6장면) | 비고 |
+|---|---|---|
+| reflection_digit | 1.000×4 · **0.000×2(기준 미달)** | s00·s01 은 배경이 이미 포화 — 6회 재시도에도 획 변화 없음 |
+| stroke_shadow_digit | 1.000×5 · **무효 1** | s00 은 잉크 극성 파라미터가 전 프레임을 바꿔 단일 변화 위반(unchanged-region 검증 기각) |
+| stroke_streak_digit | 0.368~0.914×6 | 전 장면 직격 |
+| (대조) reflection_band | 0.000×5 · 0.997×1 | Codex 눈검과 정확히 일치 — 밴드 상자 배치는 숫자를 못 넘는다 |
+| (대조) stroke_shadow_band | 0.000×5 · 1.000×1 | |
+| (대조) stroke_shadow_streak | 0.000~0.937 | |
 
 ## 짝 규칙과 검증
 
@@ -27,34 +50,37 @@
   결과와 저장 PNG 재독기가 정확 일치. **회전 짝은 시드만 믿지 않는다** —
   저장 파일 재독기가 `rot90(대조)` 와 정확히 같고(12/12), 쿼드 모서리
   4개가 매핑 좌표 ±1px 안에서 패치(회전 적용) 정확 일치(48/48 모서리).
-- **무효 사례**: 없다(48/48 유효, 노옵 변형 0). 무효 판정 규칙은
-  summary.invalid_pairs 규칙으로 남아 있다.
+- **무효 사례**: v2 66짝 중 무효 1(전 프레임 변화로 단일 변화 위반)+
+  커버리지 기준 미달 2(반사 s00·s01) — 모두 행별 라벨로 기록, 폐기 아님.
+  노옵 변형 0.
 
 ## PNG 실현값 (같은 자로 잰 밴드 휘도 범위 p95−p5)
 
-| 축 | n | 톤 변화(변형−대조) 중앙 | 범위 |
-|---|---:|---:|---|
-| 회전 | 12 | 0.0 | 0.0~0.0 (회전은 톤 불변 — 자기검증) |
-| 광학 | 18 | −1.0 | −8.0~+6.0 |
-| 반사 | 6 | 0.0 | −15.0~0.0 |
-| 획 그림자 | 12 | 0.0 | −43.0~+33.0 |
+| 축 | n(v2) | 비고 |
+|---|---:|---|
+| 회전 | 12 | 톤 변화 0.0~0.0(회전은 톤 불변 — 자기검증) |
+| 광학 | 18 | 톤 변화 −8.0~+6.0 |
+| 반사 | 12 | 밴드 상자 6(대조)+숫자 직격 6 |
+| 획 그림자 | 24 | 밴드 상자 12(대조)+숫자 직격 12 |
 
-각 짝의 실현값(σ·회전각·효과명·rng 시드·차분 픽셀수·bbox·밴드 톤)은
-`pairs.json` 48행에 행별로 있다. **가독성 판정은 전부 unknown** — Codex
-눈검 대기이며 모든 학습 타깃은 ignore다(합성 확인 전 학습 금지).
+각 짝의 실현값(σ·회전각·효과명·rng 시드·차분 픽셀수·bbox·밴드 톤·
+숫자 직격 커버리지)은 `pairs.json` 66행에 행별로 있다. **가독성 판정은
+전부 unknown** — Codex 눈검 대기이며 모든 학습 타깃은 ignore다(합성 확인
+전 학습 금지).
 
-## 시각 검수 큐 (Codex 대기)
+## 시각 검수 큐 (Codex 대기 — v2)
 
-`_diag/axis_single_change_pairs_20261122/review/` — 48행(무작위 순서·익명,
-좌 대조/우 변형). 공개 `manifest_public.json`, 봉인 `manifest_sealed.json`
-sha256 `78c662d683cbd03e613636df8645677c16c1082146a91c06fada8d263c94a9cc`.
+`_diag/axis_single_change_pairs_20261122_v2/review/` — **66행**(무작위 순서·
+익명, 좌 대조/우 변형). 봉인 manifest 에 배치(digit_bbox 고정/밴드 상자)·
+커버리지·시도 횟수가 실명과 함께 있다. sha256
+`24ea4d29e67410ebd5d2698c530bb4076724e7ac31feab978757d9898dbb98ff`.
 
 ## 재현
 
 ```powershell
 $py = 'C:/Users/admin/miniconda3/envs/melotts/python.exe'
-& $py -B assets_dev/train/prepare_axis_single_change_pairs.py --out assets_dev/train/_diag/axis_single_change_pairs_20261122
-& $py -B assets_dev/train/make_axis_pair_review_pack.py --pairs assets_dev/train/_diag/axis_single_change_pairs_20261122/pairs.json --out assets_dev/train/_diag/axis_single_change_pairs_20261122/review
+& $py -B assets_dev/train/prepare_axis_single_change_pairs.py --out assets_dev/train/_diag/axis_single_change_pairs_20261122_v2
+& $py -B assets_dev/train/make_axis_pair_review_pack.py --pairs assets_dev/train/_diag/axis_single_change_pairs_20261122_v2/pairs.json --out assets_dev/train/_diag/axis_single_change_pairs_20261122_v2/review
 ```
 
 시드 2026112210~2026112215(장면 6)·효과 rng 고정. 스크립트 해시는
