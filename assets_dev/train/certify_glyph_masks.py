@@ -69,6 +69,13 @@ def render_cert(seed):
     return out
 
 
+def strokes_edge_cut(xs, ys, rng):
+    """획 픽셀 (xs, ys) 이 크롭 픽셀 범위 rng=(PX0,PY0,PX1,PY1) 안에 전부 들어오는가(들어오면 False).
+    인증의 경계 손실 규칙의 정본 — 지터 크롭의 '라벨 잘림' 판정(diagnose_b_jitter)도 이 함수를 쓴다."""
+    PX0, PY0, PX1, PY1 = rng
+    return not (xs.min() >= PX0 + 1 and ys.min() >= PY0 + 1 and xs.max() <= PX1 - 1 and ys.max() <= PY1 - 1)
+
+
 def certify(seed):
     r = render_cert(seed)
     gray = r["panel"]
@@ -76,7 +83,7 @@ def certify(seed):
     reg = r["stroke_registry"]
     quad = np.asarray(r["quad"], np.float32)
     box = [float(quad[:, 0].min()), float(quad[:, 1].min()),
-           float(quad[:, 0].max()), float(quad[:, 1].max())]
+            float(quad[:, 0].max()), float(quad[:, 1].max())]
     x0, y0, x1, y1 = (int(v) for v in box)
     PX0, PY0 = max(0, int(x0 - PAD)), max(0, int(y0 - PAD))
     PX1, PY1 = min(gray.shape[1], int(x1 + PAD) + 1), min(gray.shape[0], int(y1 + PAD) + 1)
@@ -94,8 +101,7 @@ def certify(seed):
             if not len(xs):
                 strokes.append(dict(id=sid, ch=entry["ch"], reason="no_pixels"))
                 continue
-            edge_cut = not (xs.min() >= PX0 + 1 and ys.min() >= PY0 + 1
-                            and xs.max() <= PX1 - 1 and ys.max() <= PY1 - 1)
+            edge_cut = strokes_edge_cut(xs, ys, (PX0, PY0, PX1, PY1))
             m_small = (sp_small == sid)
             px = int(m_small.sum())
             if px:

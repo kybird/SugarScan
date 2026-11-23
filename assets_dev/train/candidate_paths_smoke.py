@@ -75,14 +75,26 @@ def frame_tensor(im):
     return torch.from_numpy(np.ascontiguousarray(lb)).float().div(255).unsqueeze(0), r, dx, dy
 
 
-def crop_loader_path(im, box):
+def crop_pixel_range(shape, box):
+    """crop_loader_path 가 자르는 원본 픽셀 범위 (PX0,PY0,PX1,PY1). shape=(H,W). 비거나 거꾸로면 None.
+    범위를 따로 쓰는 진단(예측 크롭이 GT 획을 통째로 담는지)은 이 함수만 부른다 —
+    식을 베끼면 두 벌이 어긋날 때 조용히 틀린 판정이 나온다."""
+    H, W = shape[:2]
     x0, y0, x1, y1 = (int(v) for v in box)
     PX0, PY0 = max(0, int(x0 - 2.0)), max(0, int(y0 - 2.0))
-    PX1, PY1 = min(im.shape[1], int(x1 + 2.0) + 1), min(im.shape[0], int(y1 + 2.0) + 1)
+    PX1, PY1 = min(W, int(x1 + 2.0) + 1), min(H, int(y1 + 2.0) + 1)
     # 끝점이 음수이거나 시작점 앞이면 빈 범위다. numpy 는 음수 stop 을 '끝에서부터'로
     # 읽어 틀린 영역을 내므로(2026-11-23 80×140 fixture 적발) 여기서 None 을 돌린다.
     if not (PX0 < PX1 and PY0 < PY1):
         return None
+    return PX0, PY0, PX1, PY1
+
+
+def crop_loader_path(im, box):
+    rng = crop_pixel_range(im.shape, box)
+    if rng is None:
+        return None
+    PX0, PY0, PX1, PY1 = rng
     crop = im[PY0:PY1, PX0:PX1]
     return cv2.resize(crop, (CROP_W, CROP_H)).astype(np.float32) / 255.0 - 0.5
 
