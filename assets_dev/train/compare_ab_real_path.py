@@ -61,7 +61,7 @@ def render_frame(seed):
         synth.PROCEDURAL_BG, synth.DISTRACT_LAYER, synth.DISTRACT_FAMILY = old
     gray = out["panel"] if out["panel"].ndim == 2 else cv2.cvtColor(out["panel"], cv2.COLOR_BGR2GRAY)
     x, r, dx, dy = frame_tensor(gray)
-    return x, str(out["label"]), gray, out["quad"]
+    return x, str(out["label"]), gray, out["quad"], (r, dx, dy)
 
 
 def e2e_dc238(model, sel, rdr, arm):
@@ -106,11 +106,13 @@ def e2e_dc238(model, sel, rdr, arm):
 
 
 def val_through_real_path(model, sel, rdr, arm, val_seeds, val_labels):
-    """검증: A=전체 프레임, B=선택자 예측 상자→크롭→리더(실운용 경로)."""
+    """검증: A=전체 프레임, B=선택자 예측 상자→크롭→리더(실운용 경로).
+    B 의 크롭은 letterbox 416 좌표를 원본 gray 좌표로 역변환 후 자른다
+    (7차 QA — lbx 를 원본 인덱스로 직접 쓴 좌표 오류 수정)."""
     hits = 0
     total = len(val_seeds)
     for seed, label in zip(val_seeds, val_labels):
-        x_frame, _, gray, quad = render_frame(seed)
+        x_frame, _, gray, quad, (ra, dxa, dya) = render_frame(seed)
         with torch.no_grad():
             if arm == "A":
                 seq, gate = model(x_frame.unsqueeze(0).to(DEVICE))
@@ -123,10 +125,12 @@ def val_through_real_path(model, sel, rdr, arm, val_seeds, val_labels):
                 G = heat.shape[0]
                 cx, cy = (xi + .5) / G * IN_SIZE, (yi + .5) / G * IN_SIZE
                 lbx = [cx - wh[0] / 2, cy - wh[1] / 2, cx + wh[0] / 2, cy + wh[1] / 2]
-                # letterbox → 원본 좌표 역변환 후 크롭
-                x0f, y0f, x1f, y1f = (int(v) for v in lbx)
-                crop = gray[max(0, y0f):y0f + (y1f - y0f), max(0, x0f):x0f + (x1f - x0f)]
-                if crop.size == 0:
+                # letterbox 416 → 원본 gray 좌표 역변환: orig = (lb - d) / r
+                orig = [(v - d) / r for v, d, r in zip(lbx, (dxa, dya, dxa, dya), (ra, ra, ra, ra))]
+                x0o, y0o, x1o, y1o = (int(v) for v in orig)
+                crop = gray[max(0, y0o):max(0, y0o) + max(1, y1o - y0o),
+                            max(0, x0o):max(0, x0o) + max(1, x1o - x0o)]
+                if crop.size < 10:
                     text = ""
                 else:
                     seq = rdr(torch.from_numpy(
@@ -204,7 +208,7 @@ def main():
                         loss_size = (F.mse_loss(wh_pred, wh_true, reduction="none").mean(dim=1) * pm[pm.bool()]).sum() / pm.sum()
                 # CTC: 실운용 경로 입력
                 r = train_cert[rng.randrange(len(train_cert))]
-                x_frame, label, gray, quad = render_frame(r["seed"])
+                x_frame, label, gray, quad, _lb = render_frame(r["seed"])
                 tgt = encode_label(label)
                 if arm == "A":
                     # A 는 전체 프레임에서 직접 CTC
@@ -245,6 +249,9 @@ def main():
                 dc238=e2e)
             print(f"{arm} seed {seed}: {sec}s val(real-path) {vh}/{vt} "
                   f"dc238 correct={e2e['outcomes'].get('correct', 0)}")
+            # incremental 저장(2026-11-23 사용자 요청): 런마다 JSON 을 다시 쓴다.
+            # 중단돼도 완료된 런의 결과가 살아 있고, 마지막 수정 시각으로 완결 여부를 가린다.
+            args.out.write_text(json.dumps(results, ensure_ascii=False, indent=2), encoding="utf-8")
     args.out.write_text(json.dumps(results, ensure_ascii=False, indent=2), encoding="utf-8")
     print(json.dumps({arm: {str(s): dict(val=r["val_real_path"],
                                           dc238=r["dc238"]["outcomes"].get("correct", 0))
