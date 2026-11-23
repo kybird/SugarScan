@@ -29,9 +29,12 @@ import argparse
 from collections import Counter
 import hashlib
 import json
+import os
 from pathlib import Path
 import random
 import time
+
+os.environ.setdefault("CUBLAS_WORKSPACE_CONFIG", ":4096:8")   # 결정적 cuBLAS (동결 기준선과 같은 값)
 
 import cv2
 import numpy as np
@@ -41,6 +44,7 @@ import torch.nn as nn
 import torch.nn.functional as F
 
 from eval_real_judge import IMG
+from eval_reject_stages import conf_of
 from train_band import letterbox
 
 HERE = Path(__file__).resolve().parent
@@ -75,9 +79,11 @@ def crop_loader_path(im, box):
     x0, y0, x1, y1 = (int(v) for v in box)
     PX0, PY0 = max(0, int(x0 - 2.0)), max(0, int(y0 - 2.0))
     PX1, PY1 = min(im.shape[1], int(x1 + 2.0) + 1), min(im.shape[0], int(y1 + 2.0) + 1)
-    crop = im[PY0:PY1, PX0:PX1]
-    if crop.size == 0:
+    # 끝점이 음수이거나 시작점 앞이면 빈 범위다. numpy 는 음수 stop 을 '끝에서부터'로
+    # 읽어 틀린 영역을 내므로(2026-11-23 80×140 fixture 적발) 여기서 None 을 돌린다.
+    if not (PX0 < PX1 and PY0 < PY1):
         return None
+    crop = im[PY0:PY1, PX0:PX1]
     return cv2.resize(crop, (CROP_W, CROP_H)).astype(np.float32) / 255.0 - 0.5
 
 
@@ -131,7 +137,9 @@ class CandidateBReader(nn.Module):
 
     def forward(self, x):                                   # (B,1,96,144) → (B,C,W)
         f = self.proj(self.enc(x))                          # (B,256,12,18)
-        f = F.adaptive_avg_pool2d(f, (1, f.shape[3]))       # 세로 풀링 → (B,256,1,W)
+        # 세로 풀링 → (B,256,1,W). adaptive_avg_pool2d(…,(1,W)) 와 수학적으로 같지만
+        # 그 역전파는 CUDA 에서 비결정적이라 재현 가능한 mean 을 쓴다(2026-11-23).
+        f = f.mean(dim=2, keepdim=True)
         return self.seq(f).squeeze(2)                       # (B,C,W)
 
 
@@ -140,14 +148,22 @@ def encode_label(s):
 
 
 def ctc_conf(seq_logits):
-    seq_logits = torch.as_tensor(seq_logits).cpu()
-    logp = F.log_softmax(seq_logits, dim=1)
-    ids = logp.argmax(dim=0)
-    prev = torch.cat([torch.tensor([-1]), ids[:-1]])
-    mask = (ids != prev) & (ids != 10)
-    if not mask.any():
-        return 0.0
-    return float(torch.exp(logp.max(dim=0).values)[mask].min())
+    """앱 규약 확신도 — eval_reject_stages.conf_of 에 (T,C) 로 넘긴다(정본 한 벌).
+    입력은 (C,T). 2026-11-23 선행 카드 적발: 초판은 이 배치에서 dim=1(시간 축)으로
+    정규화해 클래스 확률이 아닌 값을 돌려줬다 — 후보 모델의 확신도·confirmed 판정이
+    전부 틀렸다(정답 문자열 판정은 영향 없음)."""
+    arr = torch.as_tensor(seq_logits).cpu().numpy()
+    if arr.ndim != 2:
+        raise ValueError(f"expected (C,T) logits, got {arr.shape}")
+    return float(conf_of(np.ascontiguousarray(arr.T)))
+
+
+def set_deterministic():
+    """동결 기준선(diagnose_transferred_stacks)과 같은 결정성 설정 — 검산 재현용."""
+    cv2.setNumThreads(1)
+    torch.backends.cudnn.benchmark = False
+    torch.backends.cudnn.deterministic = True
+    torch.use_deterministic_algorithms(True, warn_only=True)
 
 
 def greedy(seq_logits):
