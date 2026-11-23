@@ -3273,6 +3273,18 @@ def _render_once(value, rng, profile, pid, inverted, scene="panel", trait=None,
         from device_scene import compose
         img, body_mask, glyph_plane, (ox, oy) = compose(
             img, body_mask, glyph_plane, _srng, body_col, bg_col)
+        if stroke_plane is not None:
+            # compose 는 glyph_plane 을 새 캔버스 (ox,oy) 에 붙인다 —
+            # stroke_plane 도 같은 오프셋·새 캔버스로 옮긴다(2026-11-23 QA).
+            sp_out = np.zeros_like(stroke_plane, shape=(*img.shape[:2],))[:shape[0], :shape[1]] if False else np.zeros(img.shape[:2], np.int32)
+            h_, w_ = stroke_plane.shape
+            sp_out[oy:oy+h_, ox:ox+w_] = stroke_plane[:min(h_, sp_out.shape[0]-oy),
+                                                     :min(w_, sp_out.shape[1]-ox)]
+            stroke_plane = sp_out
+            if stroke_reg is not None:
+                for e in stroke_reg:
+                    e["x"] += int(ox)
+                    e["y"] += int(oy)
         quad = quad + np.float32([ox, oy])
         code_boxes = [[r[0]+ox, r[1]+oy, r[2]+ox, r[3]+oy] for r in code_boxes]
         px0, px1, py0, py1 = px0+ox, px1+ox, py0+oy, py1+oy
