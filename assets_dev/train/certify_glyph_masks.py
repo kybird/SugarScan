@@ -49,15 +49,20 @@ def sha256(path):
     return h.hexdigest()
 
 
+SCENE = "panel"   # --device 로 'device' 장면 확장(2026-11-23 Codex)
+
+
 def render_cert(seed):
-    """패널 장면 + 획 ID 평면(픽셀·난수 불변 — STROKE_IDS 는 평행 기록만)."""
+    """지정 장면 + 획 ID 평면(픽셀·난수 불변 — STROKE_IDS 는 평행 기록만)."""
     synth.STROKE_IDS = True
     old = synth.PROCEDURAL_BG, synth.DISTRACT_LAYER, synth.DISTRACT_FAMILY
     try:
-        synth.PROCEDURAL_BG, synth.DISTRACT_LAYER = False, False
+        synth.PROCEDURAL_BG, synth.DISTRACT_LAYER = SCENE == "device", SCENE == "device"
+        if SCENE == "device":
+            synth.DISTRACT_FAMILY = random.Random(f"{seed}:family").choice(synth.DISTRACTOR_FAMILIES)
         rng = random.Random(seed)
         value = synth.sample_value(rng)
-        out = synth.render_panel(value, rng, scene="panel")
+        out = synth.render_panel(value, rng, scene=SCENE)
     finally:
         synth.PROCEDURAL_BG, synth.DISTRACT_LAYER, synth.DISTRACT_FAMILY = old
         synth.STROKE_IDS = False
@@ -132,7 +137,10 @@ def main():
     ap = argparse.ArgumentParser(__doc__)
     ap.add_argument("--n", type=int, default=300)
     ap.add_argument("--out", type=Path, required=True)
+    ap.add_argument("--device", action="store_true", help="기기 장면으로 확장")
     args = ap.parse_args()
+    if args.device:
+        globals()["SCENE"] = "device"
     args.out.mkdir(parents=True, exist_ok=False)
     rows = []
     for k in range(args.n):
@@ -178,7 +186,8 @@ def main():
                                           min=min((r["min_sep"] for r in certified), default=None)),
                    thresholds=dict(min_sep=MIN_SEP, min_stroke_px=MIN_STROKE_PX,
                                    note="잠정(시범 재현값) — 최종 동결 아님(2026-11-22 Codex)"),
-                   scene="panel(캔버스=최종 — 기기 몸체 경로 추가 워프 미포함·기록)",
+                   scene=(SCENE + " — 기기 장면 확장(2026-11-23 Codex 지시)" if SCENE == "device"
+                          else "panel(캔버스=최종)"),
                    offghost_quant_check="미포함 — 행 표시만",
                    boundary_queue=dict(pass_side=len(low_pass), fail_side=len(near_fail),
                                        sealed_sha256=sha256(queue / "manifest_sealed.json")),

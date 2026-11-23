@@ -196,6 +196,7 @@ def main():
             est, state = estimate_rotation(rotated)
             err = None if est is None else round(((est + ang + 90) % 180) - 90, 2)
             bench.append(dict(seed=seed, true_deg=ang, est_deg=est, state=state, err=err))
+    # modulo180 은 '뒤집힘 검증'이 아니라 '180° 모듈로 한계'로만 부른다(Codex)
     bench_summary = defaultdict(lambda: Counter())
     for b in bench:
         st = f"{b['true_deg']:+d}"
@@ -224,12 +225,19 @@ def main():
         by[st][f"a_corr_{cps.classify_v2(sa1, 1.0, t1, c1, truth)['outcome']}"] += 1
         by[st][f"fz_orig_{f0['outcome']}"] += 1
         by[st][f"fz_corr_{f1['outcome']}"] += 1
+        # 2026-11-23 Codex 정정: '새 오확정'은 보정 후 전체가 아니라
+        # 원본에서 오확정이 아니던 행만 센다(무라벨 확정은 명칭 분리).
         if f0["outcome"] == "correct" and f1["outcome"] != "correct":
             by[st]["fz_lost_correct"] += 1
         if f0["outcome"] != "correct" and f1["outcome"] == "correct":
             by[st]["fz_gained_correct"] += 1
-        if f1["outcome"] in ("wrong", "false_confirm"):
-            by[st]["fz_new_false_confirm"] += 1
+        if f0["outcome"] not in ("wrong",) and f1["outcome"] == "wrong":
+            by[st]["fz_new_wrong_confirmed"] += 1
+        if f0["outcome"] == "wrong" and f1["outcome"] != "wrong":
+            by[st]["fz_recovered_wrong"] += 1
+        if (f0["outcome"] != "unlabeled_confirmed"
+                and f1["outcome"] == "unlabeled_confirmed"):
+            by[st]["fz_new_unlabeled_confirmed"] += 1
         by[st][f"est_{state}"] += 1
         pairs.append(dict(id=stem, stratum=st, est=est, state=state,
                           a_orig=dict(text=t0, conf=round(c0, 4)),
