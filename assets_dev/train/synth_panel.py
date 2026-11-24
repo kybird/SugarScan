@@ -1158,10 +1158,12 @@ def render_panel(value, rng, profile=None, scene="panel", trait=None,
     계수 추측으로 맞추지 않는다(1판의 교훈)."""
     if render_options is not None:
         allowed = {"zoom_range", "allow_clip_shot", "min_band_frac", "pose_scale",
-                   "shared_numeric_layout", "isolated_optics"}
+                   "shared_numeric_layout", "isolated_optics", "shift_x_frac"}
         unknown = set(render_options) - allowed
         if unknown:
             raise ValueError(f"unknown render options: {sorted(unknown)}")
+        if abs(float(render_options.get("shift_x_frac", 0.0) or 0.0)) > 0.5:
+            raise ValueError("shift_x_frac must satisfy |v| <= 0.5")
         if "zoom_range" in render_options:
             lo, hi = render_options["zoom_range"]
             if not 0 < lo <= hi <= 1:
@@ -3537,6 +3539,18 @@ def _render_once(value, rng, profile, pid, inverted, scene="panel", trait=None,
                 _z = min(_z, _zg * 0.999)
             Mz = _zoom_mat(_z)
             Mk = Mz if Mk is None else (Mz @ Mk)
+    # 화면 안 가로 이동(2026-11-24, 옵션·기본 꺼짐). 포즈 경로(_mats)는 캔버스 중심 기준이라
+    # _off_fx 가 들어가지 않는다 — 비포즈 경로(_zoom_mat)에만 있다. 옵션을 주면 최종 행렬에
+    # 정수 가로 이동(긴 변의 비율)을 합성한다. 기기 이미지·커버리지·방해물·글리프/획 평면·쿼드가
+    # 모두 이 행렬을 통과해 같이 움직이고, 워프 뒤에 깔리는 절차 배경은 제자리다. 난수를 쓰지
+    # 않는다 — 옵션을 안 주면 어떤 경로도 바뀌지 않는다. 사다리·최소 밴드 게이트는 이 이동을
+    # 모르고 끝나므로, 밀어낸 뒤 유리나 숫자 줄이 프레임을 넘는지는 호출자가 따로 본다.
+    _shift_x_px = 0
+    _sxf = float(options.get("shift_x_frac", 0.0) or 0.0)
+    if _sxf:
+        _shift_x_px = int(round(_sxf * max(W, H)))
+        _Mt = np.array([[1.0, 0.0, float(_shift_x_px)], [0.0, 1.0, 0.0], [0.0, 0.0, 1.0]])
+        Mk = _Mt if Mk is None else (_Mt @ np.asarray(Mk, np.float64))
     img = _warp_img(pre, cv2.INTER_LINEAR, Mk, Mr)
     # 기기 커버리지를 **같은 행렬로** 워프한다. PROCEDURAL_BG 가 꺼져
     # 있어도 계산한다 — 자가검사가 '기기 내부가 두 코퍼스에서 같은가'를
@@ -3604,8 +3618,10 @@ def _render_once(value, rng, profile, pid, inverted, scene="panel", trait=None,
     # 쿼드 안 중앙값은 대형 숫자 패널에서 숫자 톤에 떨어진다(panel_31000_
     # 149, 반전·check 0.088). 쿼드 '바깥 유리'가 정답이다.
     if glyph_warped.max() > 0:
+        # 가로 이동 레버가 기기를 옮겼으면 자가검사의 유리 사각형도 같이 옮긴다 — 워프 전 사각형을
+        # 그대로 넘기면 이동 뒤 이미지에서 유리를 덮지 못해 배경 추정이 틀어진다(점수만 하락).
         gpc = glyph_plane_score(img, quad, glyph_warped,
-                                (px0, py0, px1, py1))
+                                (px0 + _shift_x_px, py0, px1 + _shift_x_px, py1))
     else:
         gpc = 0.0
 
@@ -3675,6 +3691,7 @@ def _render_once(value, rng, profile, pid, inverted, scene="panel", trait=None,
                                        configured_zoom_range=list(_zoom_range),
                                        roll_max=CAM_ROLL_MAX, lowc_grain=LOWC_GRAIN,
                                        wrinkle_glare_p=WRINKLE_GLARE_P,
+                                       shift_x_px=_shift_x_px,
                                        **({"render_options": options} if render_options is not None else {})),
                 code_context=dict(drawn=bool(context), image_coordinate_boxes=context,
                                   legibility="unknown", evidence="render geometry only; final pixels require review"),
