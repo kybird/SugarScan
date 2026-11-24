@@ -2654,3 +2654,52 @@ _diag/incomplete_crop_pilot_20261125 --out <새 폴더>`.
 
 - `_diag/two_view_v2_20261125/` — two_view_pilot_v2.json `c58150b8…`, queue/ 24판(공개 `169982b6…`·봉인 `38fc7d2a…`).
 - 자 SHA: pilot_two_view_v2_31.py `436083da…`. 안 한 것: 재학습·헤드 변경·freeze·앱·데이터 수정 0.
+
+## 32차 — 2-view 파일럿 v3: 잔여 버그 수정·온전성 비교·반례 테스트 (2026-11-25 06:32~07:20, 무학습)
+
+지시 출처: Codex 2026-11-25 06:32 판정("strong freeze/헤드 승인 반려. 원인 두 개가 아직 그대로다. … :226–235는
+idxs를 문자 동일성으로 찾고 right도 정렬을 뒤집지 않은 채 첫 원소를 선택한다. :251의 all_present_wide는 여전히
+각 슬롯 >0이며 온전성 비교가 없다. w001 값 107의 마지막 7은 넓은 입력에 획 258/939 px만 … 59개 strong 주장은
+정정. … 좌절단은 ordered_slots의 index 0, 우절단 index len(value)-1로 직접 지정. 원래 e의 ch는 assert만 …
+원래 마스크에서 각 자리 full_px, 실제 crop_pixel_range로 좁은/넓은 count를 모두 저장한 후 strong은
+narrow[target]==0 및 모든 wide[slot]==full_px[slot]>0 … 133/277/88의 좌·우 각각, 반복 마지막 타깃 인덱스
+exact, 107/47/536/596 위 재현 반례는 strong으로 들어가지 않음을 테스트. 보고의 코드 위치, 강/약/제외 분모와
+원본별 chain, 24 representative를 새 출력 및 seed 절대 재배치 없이 제출. rank·모델·데이터 학습·제품 적용은
+여전히 보류."). 학습 0.
+
+### 1. 수정한 버그 2건
+
+| 버그(v2 잔여) | 수정(v3) |
+|---|---|
+| ⑤ target 슬롯을 `idxs`(문자 동일성) + `used` Counter 로 찾음 — right 도 정렬을 뒤집지 않고 첫 원소 선택 | **좌=index 0·우=len(value)−1 로 직접 지정**. `cut["digit"]` 는 값-슬롯 순서 assert 에만 사용. `ordered_slots` 가 빈 마스크를 skip 하지 않고 장면 전체를 진단 불가로 표시 |
+| ⑥ `all_present_wide` 가 각 슬롯 >0 뿐 — 원본 온전성(획 수) 비교 없음 | 원본 마스크에서 각 자리 `full_px` 를 재고 **strong = narrow[target]==0 ∧ 모든 wide[slot]==full_px[slot]>0**(완전 보존). '일부만 들어온' 사례는 wide_incomplete pending |
+
+### 2. self_test(확장) — 분류 논리 검증 + 반례
+
+- **논리 검증**: strong ⟺ 모든 wide[slot]==full[slot]>0 — 위반 사례 없음. 25% 확장으로 원값 전체 획이 다
+  회수되지 않는 경우는 정당한 not-strong 이다(정당한 결과, 버그가 아님).
+- **반복 마지막 타깃**: 277_right target=2('7' 두 번째) — 인덱스 exact 확인.
+- **반례(Codex 재현)**: 107_right·47_left/right·536_left/right·596_left/right 모두 **strong 아님** 확인.
+  107_left 는 strong(이 시드에서 25% 확장이 전체를 회수 — 온전성 비교가 참으로 판정, 문제 없음).
+- 133_left strong·133_right not(wide 309/846 — 25% 로 부족). 277·88 좌·우 모두 not(wide 부분 회수).
+
+### 3. 결과 — strong 급감(온전성 비교로 걸러짐)
+
+| | v2(31차) | **v3(32차)** |
+|---|---:|---:|
+| strong | 59(주장 정정) | **13** |
+| pending(wide_incomplete) | 5(미분리) | **51** |
+| excluded | 0 | **0** |
+| controls | 16 | **16**(margin 확인·11층) |
+| 익명 큐 | 24 | **24**(strong 13·pending 11) |
+
+v2 의 59 strong 중 46 이 온전성 비교에서 pending 으로 — 25% 확장으로 부분 회수되는 사례가 대부분이었다.
+w001 107 의 '7'(258/939)·w002 47 의 '4'(305/1535) 등 Codex 재현과 정확히 일치.
+
+### 4. 산출·재현
+
+재현: `pilot_two_view_v3_32.py --pool _diag/scale_pool_20261123 --run _diag/scale_2k_20261123 --pilot29
+_diag/incomplete_crop_pilot_20261125 --out <새 폴더>`.
+
+- `_diag/two_view_v3_20261125/` — two_view_v3.json `b6ca616b…`, queue/ 24판(seed 재배치 없음).
+- 안 한 것: 재학습·헤드 변경·freeze·앱·데이터 수정 0.
