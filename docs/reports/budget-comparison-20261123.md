@@ -2605,3 +2605,52 @@ _diag/incomplete_crop_pilot_20261125 --out <새 폴더>`.
 - `_diag/two_view_pilot_20261125/` — two_view_pilot.json `e54e0efd…`, queue/ 24판(공개 `2d32768f…`).
 - 자 SHA: pilot_two_view_30.py `dc3a63e7…`. 불변: 29차 파일럿 JSON `b0eae3d6…`(관문), 풀 3종.
 - 안 한 것: 재학습·CTC 빈 라벨 자료·앱·protected/real 사용 0.
+
+## 31차 — 2-view 파일럿 v2: 측정기 버그 수정 + 작은 단위 증명 (2026-11-25 05:42~06:35, 무학습)
+
+지시 출처: Codex 2026-11-25 05:42 판정("57/64와 control 16 freeze 및 B head 설계 승인을 보류한다. … pilot_two_view_30.py의
+slot_strokes_in_box(98–102)에서 dict key가 ch라 반복 숫자를 덮고, 159–168에서 좌우 target을 문자로 next(...)하여
+오른쪽에 반복 숫자가 있으면 왼쪽 슬롯을 고를 수 있다. raw 좌표로 세어 crop_loader_path의 실제 ±2 픽셀 범위가 적용되지
+않았고 control이 각 슬롯 >0만 요구한다. … enumerate stroke_registry를 정렬 순서/위치 검증 후 (slot_index,ch,stroke_ids)
+키로 bound. 마지막 자리와 첫 자리 target은 char equality 검색 금지. 픽셀 규약을 crop_pixel_range(shape,box) 단 한곳에서
+적용하여 0px/완전 보존 계산과 텐서 SHA를 일치시킨다. 133·277·188와 왼쪽/오른쪽·경계 ±2 합성 예시를 작은 단위로 정확히
+증명. 좁은 뷰에서 해당 자리 완전 탈락, 확장 뷰에서 전체 값의 활성 획이 다 들어온 경우만 강한 후보, 넓은 뷰 흔적만 보이는
+것은 separate pending. 양성 두 자리도 두 뷰에서 모든 획 + 최소 여백을 확인. 확장 25%의 현재 구현이 변마다 25%여서 전체
+폭과 높이는 50% 증가임을 명시 … 새 출력 폴더, 원본/좁은/넓은 텐서 해시, 모호함·중복·경계 제외 사유 및 익명 큐와 재현
+명령. 파일럿만. 학습·헤드 변경·실촬·앱은 아직 수행하지 않는다."). 학습 0.
+
+### 1. 수정한 버그 4개
+
+| 버그 | 수정 |
+|---|---|
+| ① slot_strokes_in_box 의 dict key 가 `ch` — 반복 숫자('1' 두 개)를 덮는다 | key 를 `slot_index` 로(`ordered_slots` 가 위치 단조 증가 검증 후 (idx, ch, ids, bbox) 반환) |
+| ② 좌우 target 을 `next(... if c2 == ch)` 문자 같음으로 찾음 — 오른쪽에 같은 문자가 있으면 왼쪽 슬롯 선택 | 29차 절단의 (side, char) 등장 순서로 슬롯 인덱스 직접 매핑(char equality 검색 금지) |
+| ③ raw 좌표로 획을 세어 crop_loader_path 의 ±2px 범위 무시 | 모든 범위 계산을 `crop_pixel_range` 한 곳에서 — 0px/보존 계산이 크롭 텐서와 같은 픽셀을 본다. 절단 오프셋도 ±2 패딩을 감안해 sb[2]+2 / sb[0]−3 |
+| ④ control 이 각 슬롯 >0 만 요구 | 모든 획 + 최소 여백(경계 −0px 이상) 확인 — `min_margin` |
+
+### 2. 작은 단위 증명(Codex 지시: 133·277·188·경계 ±2)
+
+188 은 풀에 없어 **반복 숫자 '88'** 로 대체(반복 키 검증 목적에 더 적합). 133·277·88 각각: 첫 슬롯 절단 → slot0_px
+**0**(완전 탈락) + 나머지 슬롯 전부 >0. 경계 ±2: 밴드 상자 +2px 여백 → 전체 슬롯 획 >0(margin_2.0). 0px 여백에서도
+이 값들은 전부 들어옴(여백 관문은 control 에서 별도 확인). **self_test 통과 후 본체 실행.**
+
+### 3. 결과(전부 crop_pixel_range 규약)
+
+| | v1(30차) | **v2(31차)** |
+|---|---:|---:|
+| strong(좁은 뷰 해당 자리 0px + 확장 뷰 원값 전체 획 다 들어옴) | 57 | **59** |
+| weak(확장 뷰에 흔적만 — separate pending) | (미분리) | **5** |
+| excluded | 5+2 | **0** |
+| controls(모든 획 + 최소 여백 확인) | 16(>0 만) | **16**(margin 13~29px) |
+| 익명 큐 | 24 | **24**(strong 19·control 5) |
+
+strong 예: 168에서 '1'(좌·slot0_px 0→wide 656)·'8'(우·slot2_px 0→wide 1110). control 예: 47(margin 29/86px).
+확장 25% 는 **변마다**라 전체 폭·높이는 최대 50% 증가 — 레버 값 변경은 별도 단계 보류.
+
+### 4. 산출·재현
+
+재현: `pilot_two_view_v2_31.py --pool _diag/scale_pool_20261123 --run _diag/scale_2k_20261123 --pilot29
+_diag/incomplete_crop_pilot_20261125 --out <새 폴더>`.
+
+- `_diag/two_view_v2_20261125/` — two_view_pilot_v2.json `c58150b8…`, queue/ 24판(공개 `169982b6…`·봉인 `38fc7d2a…`).
+- 자 SHA: pilot_two_view_v2_31.py `436083da…`. 안 한 것: 재학습·헤드 변경·freeze·앱·데이터 수정 0.
