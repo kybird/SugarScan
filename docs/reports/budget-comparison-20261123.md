@@ -2477,9 +2477,9 @@ tensor SHA를 1회씩 묶는다. 25차 B×r5k JSONL 두 파일의 wrong 집합�
 경로로 생성, 이전 판 삭제 금지. rank 큐 2,745장의 재구성은 범위 밖 … oracle_split_real.py의 sc는 원본 표시 이미지에
 적용한 것인지 실제 그리는 프레임과 확인 후, 정상 경로인 경우 변경 금지."
 
-**버그**: 원본 좌표 상자를 letterbox 프레임에 그릴 때 `sc = frame_w / orig_w`만 곱했다. letterbox 는 짧은 변에 맞춰
-리사이즈하고(r) 긴 변의 남은 폭을 dx·dy 패딩으로 채운다 — r ≠ frame_w/orig_w 이고 dx/dy 도 있어서 **세로 사진에서
-상자가 화면 중앙이 아니라 왼쪽 원본 위치에 그대로 축소돼 그려졌다**(Codex: "a01/a04/a13/a23의 왼쪽 빨강은 버튼 방향인데
+**버그**: 원본 좌표 상자를 letterbox 프레임에 그릴 때 `sc = frame_w / orig_w`만 곱했다. letterbox 는 **긴 변을 416 에
+맞춰 리사이즈하고(r) 짧은 변의 남는 폭을 dx·dy 패딩으로 채운다** — r ≠ frame_w/orig_w 이고 dx/dy 도 있어서 세로
+사진에서 상자가 화면 중앙이 아니라 왼쪽 원본 위치에 그대로 축소돼 그려졌다(Codex 28차 정정)(Codex: "a01/a04/a13/a23의 왼쪽 빨강은 버튼 방향인데
 오른쪽 실제 모델 입력은 시간 줄이다"). 정사각 원본만 우연히 맞았다.
 
 **수정**(`fix_visual_adapter_28.py`): `letterbox(arr, IN_SIZE)` 의 실제 (r, dx, dy)로 원본 좌표 → `x*r+dx, y*r+dy`.
