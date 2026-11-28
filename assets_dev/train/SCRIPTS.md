@@ -1,5 +1,17 @@
 # assets_dev/train 스크립트 지도
 
+## 값 정답 보정 (2026-11-20)
+
+Datumo 값 정답의 검수 보정 정본은 `gt_corrections.jsonl`이다. 원본 납품 JSON과
+`labels.jsonl`이 다르면 이 파일을 먼저 확인한다. `glucose_batch1/586`은 사진 표시
+113을 확인했으며 납품 Glucose=131을 다시 정답으로 채택하지 않는다.
+검수 근거·사진 해시는 보정 행과 `docs/raw/2026-11-20.md` Case3에 있다.
+
+`gt_corrections.py`는 원본/기존/보정값 대조와 사진 해시 검증을 담당한다.
+`eval_e2e_bandnet.py`는 기본 평가와 `--lab-extended` 모두 이를 사용한다.
+새 값 평가기를 만들 때 원본 labels.jsonl만 읽고 보정 파일을 빠뜨리지 않는다.
+회귀 검사: 이 디렉터리에서 `python -B -m unittest test_gt_corrections -v`.
+
 폴더에 파이썬 파일이 **111개**다(2026-09-17 실측: `ls *.py | wc -l`).
 아래 「현역 20 / 종결 32」 표는 52개 시점의 것이다. 그 뒤에 늘어난 58개는
 맨 아래 두 절에 적었다 — 2026-09-13~16 분(43개)과 2026-09-17 추가분(16개).

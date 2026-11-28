@@ -151,6 +151,51 @@ tr.miss td.mono { color: var(--bad); }
 }
 .note { color: var(--dim); font-size: 12px; margin-top: 8px; }
 .note code { color: var(--acc); }
+
+/* 실험 회차 탭(2026-11-28) — 보고서 `## N차 —` 절과 칸반 카드를 읽기만 한다.
+   색은 판정 색(--ok/--bad/--dim)만 쓴다: 통과·미달 수는 제목·handoff 의 글자고,
+   수가 없는 회차는 본문의 판정 문구 또는 '판정 없음'이다. */
+.rounds-bar { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-bottom: 8px; }
+.rounds-bar input, .rounds-bar select {
+  background: var(--panel2); color: var(--fg); border: 1px solid var(--line);
+  border-radius: 5px; padding: 4px 8px; font-size: 13px;
+}
+.rounds-bar input { min-width: 320px; }
+#rounds-table { max-width: none; }
+#rounds-table td.n { font-family: Consolas, monospace; font-weight: 700; color: var(--fg); }
+#rounds-table td.num { text-align: right; font-family: Consolas, monospace; white-space: nowrap; }
+#rounds-table td.purpose { color: var(--dim); font-size: 12.5px; }
+#rounds-table td.diag { font-family: Consolas, monospace; font-size: 11.5px; color: var(--dim); }
+#rounds-table tbody tr { cursor: pointer; }
+#rounds-table tbody tr:hover td { background: var(--panel2); }
+#rounds-table tbody tr.sel td { background: #1e3a5d; }
+/* 회차 상세 — 사람 지시(2026-11-28): 목적은 짧게, 결론과 근거 사진이 먼저, 수치·전문은 접는다. 글은 많을수록 안 읽는다. */
+#round-detail .doc { margin: 2px 0 6px; line-height: 1.55; }
+.round-photos { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 10px; margin: 4px 0 10px; }
+.round-photos figure { margin: 0; padding: 8px; background: var(--panel2); border: 1px solid #333; border-radius: 6px; }
+.round-photos img { display: block; width: 100%; height: auto; background: #fff; image-rendering: pixelated; border: 1px solid #444; }
+.round-photos figcaption { margin-top: 6px; font-size: 12.5px; line-height: 1.45; color: var(--fg); }
+.round-more-btn { margin: 4px 0 6px; font-size: 12px; }
+details.round-more { margin-top: 12px; border-top: 1px solid #333; padding-top: 8px; }
+details.round-more > summary { cursor: pointer; color: var(--dim); font-size: 12.5px; }
+.vbadge {
+  display: inline-block; padding: 1px 8px; border-radius: 10px; font-size: 12px;
+  border: 1px solid var(--line); white-space: nowrap; max-width: 260px;
+  overflow: hidden; text-overflow: ellipsis; vertical-align: middle;
+}
+.vbadge.pass { color: var(--ok); border-color: var(--ok); }
+.vbadge.fail { color: var(--bad); border-color: var(--bad); }
+.vbadge.none { color: var(--dim); }
+#round-detail { margin-top: 14px; }
+#round-detail .doc {
+  background: #0a0b0d; border: 1px solid var(--line); border-radius: 6px;
+  padding: 10px 12px; font: 12.5px/1.55 Consolas, monospace; color: #c9d1dc;
+  white-space: pre-wrap; word-break: break-word; margin: 4px 0 12px;
+}
+#round-detail .doc.scroll { max-height: 60vh; overflow: auto; }
+#round-detail .doc b { color: var(--warn); }
+#round-detail .doc .h { color: var(--fg); font-weight: 700; }
+#round-detail .path { font: 12px Consolas, monospace; color: var(--dim); word-break: break-all; }
 </style>
 </head>
 <body>
@@ -160,6 +205,7 @@ tr.miss td.mono { color: var(--bad); }
     <button class="tab active" data-tab="labeler">라벨러</button>
     <button class="tab" data-tab="monitor">모니터</button>
     <button class="tab" data-tab="train">훈련</button>
+    <button class="tab" data-tab="rounds">실험 회차</button>
   </nav>
   <!-- 독립 화면 링크 — 2026-09-21 사람 지시로 만들었다. 이전엔 링크가
        하나도 없어 URL 을 직접 쳐야 했고, 그래서 화면이 늘어나도
@@ -302,6 +348,37 @@ tr.miss td.mono { color: var(--bad); }
      통합됐다. 진입은 상단 메뉴 '화면' 줄. /atlas 는 2026-09-23 전수조사로
      폐기 계열 화면을 지웠다(새 리더 실패 아틀라스가 필요하면 새로 만든다). -->
 
+<!-- ================= 실험 회차 =================
+     2026-11-28 사람 지시: "매회차의 실험의 목적과 결과를 프론트엔드에서 조회해서
+     보고 싶다 — 기존 프론트엔드를 재활용한다, 새로 페이지 만들지 마". 작업대
+     탭으로 넣었다. 같은 날 지시: "목적은 간단하게, 내가 진짜 보고 싶은 건 자세한
+     결론과 그 근거가 되는 실험 결과 — 숫자가 아닌 사진. 글은 많을수록 안 읽어".
+     상세는 목적(짧게) → 결론 → 근거 사진 순이고 수치·전문은 접혀 있다. 데이터는
+     /api/rounds(목록)·/api/round(상세)·/roundimg(사진 축소본) — 보고서의 `## N차 — `
+     절과 칸반 카드(Goal·Handoff·Result)를 글자 그대로 준다. -->
+<section id="tab-rounds" class="tabpage">
+  <div class="statusline" id="rounds-status">회차 불러오는 중…</div>
+  <div class="scroll">
+    <div class="rounds-bar">
+      <input id="rounds-q" type="search" placeholder="회차·제목·목적·정본 폴더에서 찾기">
+      <select id="rounds-filter">
+        <option value="all">전체 회차</option>
+        <option value="fail">미충족</option>
+        <option value="pass">전부 통과</option>
+        <option value="none">판정 없음(진단)</option>
+        <option value="card">카드 있는 회차</option>
+      </select>
+      <select id="rounds-sort">
+        <option value="desc">최신순</option>
+        <option value="asc">회차순</option>
+      </select>
+      <span class="note" id="rounds-note"></span>
+    </div>
+    <table id="rounds-table"></table>
+    <div id="round-detail"></div>
+  </div>
+</section>
+
 </main>
 <script>
 "use strict";
@@ -325,7 +402,6 @@ const activateTab = name => {
 // 공유 상단 메뉴(다른 페이지의 #topnav)가 /#모니터 처럼 해시로 탭을
 // 지정해 들어온다(2026-09-21 사람 지시: 상단 메뉴를 모든 페이지가 공유).
 addEventListener("hashchange", () => activateTab(location.hash.slice(1)));
-if (location.hash) activateTab(location.hash.slice(1));
 document.querySelectorAll("nav .tab").forEach(btn => {
   btn.addEventListener("click", () => {
     activeTab = btn.dataset.tab;
@@ -334,12 +410,220 @@ document.querySelectorAll("nav .tab").forEach(btn => {
       p.classList.toggle("active", p.id === "tab-" + activeTab));
     if (activeTab === "monitor") pollMonitor();
     if (activeTab === "train") { pollTrain(); loadCkpts(); pollOverlay(); }
+    if (activeTab === "rounds") loadRounds();
     // 기종·아틀라스는 2026-09-21 카드로 독립 화면(/devices·/atlas)으로 통합 —
     // 작업대 탭과 iframe 이중 진입을 없앴다. 진입은 상단 메뉴 '화면' 줄.
     // 숨어 있는 동안은 rect 가 0 이라 그리기를 건너뛴다 — 돌아오면 다시 맞춘다.
     if (activeTab === "labeler") { fitView(); draw(); }
   });
 });
+// 첫 로드의 해시 진입은 리스너가 붙은 뒤에야 듣는다(2026-11-28 — 이 줄이 등록 앞에
+// 있어 /#모니터 류가 첫 로드에서는 무시됐다).
+if (location.hash) activateTab(location.hash.slice(1));
+
+/* ================= 실험 회차 (2026-11-28) =================
+   사람 지시: "매회차의 실험의 목적과 결과를 프론트엔드에서 조회해서 보고 싶다 —
+   기존 프론트엔드를 재활용한다, 새로 페이지 만들지 마". 작업대 탭으로 넣었다.
+   서버(/api/rounds·/api/round)가 보고서 `## N차 —` 절과 칸반 카드를 글자
+   그대로 준다 — 여기서는 숫자를 다시 세지 않고 textContent 로만 넣는다.
+   판정 색만 가른다: 조건 수가 있으면 미달 0 = 통과, 아니면 미충족. 수가 없는
+   회차는 본문의 판정 문구(부정 문구면 미충족) 또는 '판정 없음'이다. */
+// var 로 둔다 — 첫 로드의 /#rounds 진입이 스크립트 앞쪽(탭 리스너)에서 이 블록보다
+// 먼저 loadRounds() 를 부른다. let 이면 초기화 전 접근(TDZ)으로 조용히 죽고
+// 요청 자체가 나가지 않는다(2026-11-28 실제 겪음).
+var roundsAll = null, roundsSel = null;
+
+function roundBadge(v) {
+  const b = document.createElement("span");
+  const st = v.state === "pass" ? "pass" : v.state === "fail" ? "fail" : "none";
+  b.className = "vbadge " + st;
+  b.textContent = v.total ? `${v.passed}통과·${v.failed}미달` : (v.text || "판정 없음");
+  if (v.text && v.text.length > 40) b.title = v.text;
+  b.title = b.title ? b.title + (v.src ? ` (${v.src})` : "") : (v.src ? v.src : "");
+  return b;
+}
+
+function roundLine(parts, cls) {
+  // "h2"/"h3" 는 진짜 제목 요소로 — 작업대의 h2·h3 글꼴 스타일을 그대로 받는다.
+  const d = document.createElement(cls === "h2" ? "h2" : cls === "h3" ? "h3" : "div");
+  if (cls && cls !== "h2" && cls !== "h3") d.className = cls;
+  for (const p of parts) {
+    if (typeof p === "string") d.append(document.createTextNode(p));
+    else d.append(p);
+  }
+  return d;
+}
+
+// 마크다운 강조(`**x**`)만 <b> 로 — 나머지는 글자 그대로 textContent 다.
+function roundDoc(text, scroll) {
+  const d = document.createElement("div");
+  d.className = "doc" + (scroll ? " scroll" : "");
+  const lines = String(text || "").split("\n");
+  lines.forEach((l, i) => {
+    const m = l.match(/^(#{2,4})\s+(.*)$/);
+    if (m) d.append(roundLine([m[2]], "h"));
+    else {
+      const parts = [];
+      l.split("**").forEach((seg, k) => {
+        if (seg) parts.push(k % 2 ? Object.assign(document.createElement("b"), { textContent: seg }) : seg);
+      });
+      d.append(roundLine(parts.length ? parts : [" "]));
+    }
+    if (i < lines.length - 1) d.append(document.createElement("br"));
+  });
+  return d;
+}
+
+function renderRounds() {
+  const tbl = $("rounds-table");
+  const q = ($("rounds-q").value || "").trim().toLowerCase();
+  const fl = $("rounds-filter").value, so = $("rounds-sort").value;
+  let rs = roundsAll.rounds.slice();
+  if (fl === "card") rs = rs.filter(r => r.card);
+  else if (fl !== "all") rs = rs.filter(r => r.verdict.state === fl);
+  if (q) rs = rs.filter(r => [r.n + "차", r.topic, r.title, r.purpose, (r.diag || []).join(" ")].join(" ").toLowerCase().includes(q));
+  rs.sort((a, b) => so === "asc" ? a.n - b.n : b.n - a.n);
+  tbl.replaceChildren();
+  const thead = document.createElement("thead"), htr = document.createElement("tr");
+  [["회차", ""], ["날짜", ""], ["주제", ""], ["판정", ""], ["목적(첫 문단)", ""], ["정본(_diag)", ""], ["카드", ""]].forEach(([t, c]) => {
+    const th = document.createElement("th"); th.textContent = t; htr.append(th);
+  });
+  thead.append(htr); tbl.append(thead);
+  const tb = document.createElement("tbody");
+  rs.forEach(r => {
+    const tr = document.createElement("tr");
+    tr.dataset.n = r.n;
+    if (roundsSel === r.n) tr.className = "sel";
+    const td = (cls, node) => { const c = document.createElement("td"); if (cls) c.className = cls; c.append(node); return c; };
+    tr.append(td("n", document.createTextNode(r.n + "차")));
+    tr.append(td("", document.createTextNode(r.date || "—")));
+    tr.append(td("", document.createTextNode(r.topic || r.title)));
+    tr.append(td("", roundBadge(r.verdict)));
+    const p = td("purpose", document.createTextNode(r.purpose.length > 110 ? r.purpose.slice(0, 110) + "…" : r.purpose));
+    p.title = r.purpose; tr.append(p);
+    tr.append(td("diag", document.createTextNode((r.diag || []).slice(0, 2).join("\n") || "—")));
+    tr.append(td("", document.createTextNode(r.card ? r.card.status : "—")));
+    tr.addEventListener("click", () => showRound(r.n));
+    tb.append(tr);
+  });
+  tbl.append(tb);
+  $("rounds-note").textContent = `${rs.length} / ${roundsAll.rounds.length}회차 · 행을 누르면 목적·결론·근거 사진(수치·전문은 접혀 있다)`;
+}
+
+// 글은 짧게 — limit 자 넘으면 잘라 두고 '더 보기'로 펼친다(글자는 바꾸지 않는다).
+function roundClamp(text, limit) {
+  const box = document.createElement("div");
+  const s = String(text || "").trim();
+  box.append(s.length > limit ? roundDoc(s.slice(0, limit).replace(/\s+\S*$/, "") + "…", false) : roundDoc(s, false));
+  if (s.length > limit) {
+    const more = document.createElement("button");
+    more.type = "button"; more.className = "round-more-btn"; more.textContent = `더 보기 (${s.length - limit}자 더)`;
+    more.addEventListener("click", () => box.replaceChildren(roundDoc(s, true)));
+    box.append(more);
+  }
+  return box;
+}
+
+// 근거 사진 — "이 사진의 어떤 점을 제대로 인식 못했는가" 를 사진과 캡션으로. 누르면 원본(새 탭).
+function roundPhotos(ph) {
+  const d = document.createElement("div");
+  d.className = "round-photos";
+  ph.rows.forEach(r => {
+    const fig = document.createElement("figure"), a = document.createElement("a");
+    a.href = r.full; a.target = "_blank"; a.rel = "noopener";
+    a.title = r.native ? "원본 해상도로 열기(새 탭)" : "크게 보기(새 탭)";
+    const img = document.createElement("img");
+    img.src = r.img; img.loading = "lazy"; img.alt = r.caption;
+    const cap = document.createElement("figcaption");
+    cap.textContent = r.caption;
+    a.append(img); fig.append(a, cap); d.append(fig);
+  });
+  return d;
+}
+
+async function showRound(n) {
+  roundsSel = n;
+  renderRounds();
+  const box = $("round-detail");
+  box.replaceChildren(roundLine(["불러오는 중…"], "note"));
+  try {
+    const r = await api("/api/round?n=" + n);
+    if (r.error) throw new Error(r.error);
+    const x = r.round, card = r.card, lead = r.lead || {};
+    box.replaceChildren();
+    box.append(roundLine([`${x.n}차 — ${x.title}`], "h2"));
+    const v = x.verdict;
+    const meta = roundLine([`${x.date || "날짜 미상"} · 판정(글자 그대로${v.src ? ", " + v.src : ""}): `]);
+    meta.className = "path";
+    meta.append(roundBadge(v));
+    if (v.text && v.text !== "판정 없음" && v.text !== meta.querySelector(".vbadge").textContent)
+      meta.append(document.createTextNode("  " + v.text));      // 배지와 같은 글자(제목의 통과·미달 수)는 되풀이하지 않는다
+    box.append(meta);
+    // ① 목적 — 절의 **목적** 문단, 없으면 카드 Goal, 그것도 없으면 절 첫 문단. 짧게.
+    const purpose = lead.purpose || (card && card.goal) || x.purpose || "";
+    box.append(roundLine(["목적"], "h3"));
+    box.append(purpose ? roundClamp(purpose, 260) : roundLine(["—"], "note"));
+    // ② 결론 — 절의 **결론** 문단, 없으면(옛 회차) 카드 Result → 카드 Handoff 첫 문단(타임스탬프 머리말은 뗀다)
+    const hand1 = card && card.handoff
+      ? card.handoff.trim().split(/\n\s*\n/)[0].replace(/^\s*-\s*\d{4}-\d\d-\d\dT[\d:+]+(?:\s*KST)?\s*—\s*/, "").replace(/^QUESTION:\s*/, "") : "";
+    const concl = lead.conclusion || (card && card.result) || hand1;
+    box.append(roundLine(["결론"], "h3"));
+    if (concl) {
+      box.append(roundClamp(concl, lead.conclusion ? 1500 : 500));
+      if (!lead.conclusion) box.append(roundLine([`(절에 결론 문단이 없는 회차 — ${(card && card.result) ? "카드 Result" : "카드 Handoff 첫 문단"})`], "note"));
+    } else {
+      box.append(roundLine(["절에 결론 문단이 없고 카드도 없다 — 아래 '수치·전문' 의 판정 문구를 볼 것"], "note"));
+    }
+    // ③ 근거 사진
+    const ph = r.photos || { rows: [] };
+    box.append(roundLine([`근거 사진 ${ph.rows.length}장${ph.src ? " · " + ph.src : ""}`], "h3"));
+    box.append(ph.rows.length ? roundPhotos(ph) : roundLine(["이 회차에는 사진 파일이 없다(수치·전문만 있다)"], "note"));
+    // ④ 수치·전문 — 접혀 있다
+    const det = document.createElement("details");
+    det.className = "round-more";
+    const sum = document.createElement("summary");
+    sum.textContent = `수치·전문 보기 — 보고서 절 L${x.line} (${x.n_lines}줄)${card ? " · 카드 Goal·Handoff·Result" : ""}`;
+    det.append(sum);
+    if (x.subsections && x.subsections.length)
+      det.append(roundLine(["소제목: " + x.subsections.join(" / ")], "note"));
+    if (card) {
+      det.append(roundLine([`카드 — ${card.title} (${card.status}${card.where === "done" ? ", 완료" : ""})`], "h3"));
+      det.append(roundLine([card.path], "path"));
+      det.append(roundLine(["Goal(목적)"], "h3"));
+      det.append(roundDoc(card.goal, false));
+      if (card.handoff) { det.append(roundLine(["Handoff(결과 보고)"], "h3")); det.append(roundDoc(card.handoff, true)); }
+      if (card.result) { det.append(roundLine(["Result"], "h3")); det.append(roundDoc(card.result, false)); }
+    } else {
+      det.append(roundLine(["카드 없음 — 회차 번호가 적힌 handoff 가 달린 카드가 없다(보고서 절만 있다)."], "note"));
+    }
+    det.append(roundLine(["보고서 절 전문(마크다운 그대로)"], "h3"));
+    det.append(roundDoc(r.body, true));
+    box.append(det);
+    box.scrollIntoView({ block: "start", behavior: "smooth" });
+  } catch (e) {
+    box.replaceChildren(roundLine(["회차를 못 불러왔다: " + e.message], "note"));
+  }
+}
+
+async function loadRounds() {
+  const st = $("rounds-status");
+  if (!st) return;
+  if (!roundsAll) {
+    // 검색창은 input·search(✕ 지우기) 둘 다에서, 고르기·정렬은 input·change 에서 다시 그린다.
+    ["rounds-filter", "rounds-sort"].forEach(id => ["input", "change"].forEach(ev => $(id).addEventListener(ev, renderRounds)));
+    ["input", "search"].forEach(ev => $("rounds-q").addEventListener(ev, renderRounds));
+  }
+  try {
+    const r = await api("/api/rounds");
+    if (r.error) throw new Error(r.error);
+    roundsAll = r;
+    const c = r.counts;
+    st.textContent = `보고서 회차 ${c.n}개 · 전부 통과 ${c.passed} · 미충족 ${c.failed} · 판정 없음 ${c.none} · 카드 있는 회차 ${c.with_card} · ${r.report}`;
+    renderRounds();
+  } catch (e) {
+    st.textContent = "회차를 못 불러왔다: " + e.message + " (웹 서버를 다시 띄워야 webtool.py 변경이 반영된다)";
+  }
+}
 
 /* --- 다른 모드 라벨 겹쳐 보기 -------------------------------------------
    2026-09-11: 같은 장에 LCD 라벨과 밴드 라벨이 따로 있는데 화면에는 현재

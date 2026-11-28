@@ -1158,10 +1158,16 @@ def render_panel(value, rng, profile=None, scene="panel", trait=None,
     계수 추측으로 맞추지 않는다(1판의 교훈)."""
     if render_options is not None:
         allowed = {"zoom_range", "allow_clip_shot", "min_band_frac", "pose_scale",
-                   "shared_numeric_layout", "isolated_optics", "shift_x_frac"}
+                   "shared_numeric_layout", "isolated_optics", "shift_x_frac",
+                   "confuse"}     # 38차 혼동 영역(2026-11-25) — 키가 없으면 아무 것도 안 한다
         unknown = set(render_options) - allowed
         if unknown:
             raise ValueError(f"unknown render options: {sorted(unknown)}")
+        if "confuse" in render_options:
+            _c = render_options["confuse"]
+            if (not isinstance(_c, dict) or _c.get("arm") not in ("digits", "pattern")
+                    or _c.get("region", "lcd") not in ("lcd", "bezel", "rows")):
+                raise ValueError("confuse must be dict(arm=digits|pattern, region=lcd|bezel|rows)")
         if abs(float(render_options.get("shift_x_frac", 0.0) or 0.0)) > 0.5:
             raise ValueError("shift_x_frac must satisfy |v| <= 0.5")
         if "zoom_range" in render_options:
@@ -1291,7 +1297,45 @@ def _render_once(value, rng, profile, pid, inverted, scene="panel", trait=None,
                    if options.get("isolated_optics") else rng)
     code_boxes = []
 
+    # 38차 rows 영역의 A 팔(2026-11-25, 기본 None): 시간·날짜 보조 줄을 글자 대신
+    # 같은 상자의 빗금으로 그린다. B 팔과 자리·높이·너비·잉크값이 같다.
+    _conf_opt = options.get("confuse") if isinstance(options.get("confuse"), dict) else None
+    _row_pat, _row_log, _aux_log = None, None, None
+    if _conf_opt is not None:
+        from confuse_axis_38 import row_keys
+        _aux_log = _conf_opt.setdefault("_aux_drawn", [])
+        if _conf_opt.get("arm") == "pattern" and _conf_opt.get("region") == "rows":
+            from confuse_axis_38 import row_pattern
+            _row_pat = row_keys(_conf_opt)
+            _row_log = _conf_opt.setdefault("_rows_drawn", [])
+    _gt_cache = []
+
+    def _gt_rect():
+        # GT 밴드 상자(몸체 좌표) — 아래 밴드 쿼드 재구성과 같은 식(슬롯 필드 + BAND_MARGIN).
+        if not _gt_cache:
+            _a, _b = ((float(x0 - ghost_w), float(x0 + field_w)) if align != "left"
+                      else (float(x0), float(x0 + field_w + ghost_w)))
+            _q = band_quad(LRect(_a, float(y0), _b, float(y0 + dh)), float(dh),
+                           clip=LRect(float(px0), float(py0), float(px1), float(py1)))
+            _gt_cache.append((_q.x0, _q.y0, _q.x1, _q.y1))
+        return _gt_cache[0]
+
     def _draw_text(*args, **kwargs):
+        # confuse 모드: 모든 보조 글자를 스크래치에 먼저 그려 잉크 상자·획 픽셀 겹침·GT 접촉을 로그한다.
+        # 시간·날짜 줄이 GT 밴드 상자나 획 픽셀과 닿으면 두 팔 공통으로 빼고 실패로 센다.
+        probe = None
+        if _aux_log is not None:
+            from confuse_axis_38 import aux_probe
+            _nm = str(args[6] if len(args) > 6 else kwargs.get("name", ""))
+            probe = aux_probe(*args, **kwargs, lcd_text=_lcd_text, seg_text_width=seg_text_width,
+                              stroke_plane=stroke_plane, gt_rect=_gt_rect(),
+                              region_rows=bool(_conf_opt.get("region") == "rows" and any(k in _nm for k in row_keys(_conf_opt))))
+            _aux_log.append(probe)
+            if probe.get("skip"):
+                return probe["width"]
+        if _row_pat and any(k in str(args[6] if len(args) > 6 else kwargs.get("name", "")) for k in _row_pat):
+            return row_pattern(img, *args[1:], **kwargs, lcd_text=_lcd_text, seg_text_width=seg_text_width,
+                               log=_row_log, probe=probe)
         width = _lcd_text(*args, **kwargs)
         if args[3] == "CODE":
             code_boxes.append([float(args[1]), float(args[2]),
@@ -2149,6 +2193,10 @@ def _render_once(value, rng, profile, pid, inverted, scene="panel", trait=None,
     # 여덟 종을 독립 계산해 한 패널에 4~5종이 났다(blind 8/8 지적).
     aux_h = max(7, int(dh * (0.17 if lay is not None
                              else rng.uniform(0.15, 0.19))))
+    # 38차 rows 영역(2026-11-25): 보조 줄(시간·날짜)을 혈당 숫자 대비 비율로
+    # 키운다. 위 식이 먼저 난수를 소비하므로 흐름은 그대로고 두 팔이 같은 값을 쓴다.
+    if (options.get("confuse") or {}).get("aux_h_frac"):
+        aux_h = max(7, int(dh * float(options["confuse"]["aux_h_frac"])))
     # 보조 글자의 굵기·기울기는 큰 숫자와 같은 DSEG 변형에서 파생(사람 리뷰
     # 2026-09-13: 세그먼트도 여러 종류). 한 패널 안에선 한 가지, 패널 사이엔
     # Light/Regular/Bold × 이탤릭이 섞인다(변형 분포는 _pick_variant 근거).
@@ -2373,8 +2421,8 @@ def _render_once(value, rng, profile, pid, inverted, scene="panel", trait=None,
                              f"wide:{_nm}"):
                         _r = placer.rects[-1]
                         _draw_text(img, _r[0], _r[1], _txt, _h_, ink_small,
-                                  "wide", heights=text_heights, thick=aux_t, slant=aux_slant,
-                  digit_mask=_dmask, digit_w=_dw(aux_h))
+                                  f"wide:{_nm}", heights=text_heights, thick=aux_t, slant=aux_slant,
+                                  digit_mask=_dmask, digit_w=_dw(aux_h))
                         used_texts.add(_txt)
                         _cy_ = _r[3] + max(6, int(dh * 0.10))
             # 칼럼에서 CODE(=unit) 가 못 들어간 경우 — 하단행으로 물러난다.
@@ -3142,6 +3190,22 @@ def _render_once(value, rng, profile, pid, inverted, scene="panel", trait=None,
                 and _qy0 <= _by0 + 0.5 and _qy1 >= _by1 - 0.5):
             _band_clip[0] += 1
 
+    # ── 38차 혼동 영역(2026-11-25, 기본 꺼짐) — render_options["confuse"] 가
+    # 있을 때만 액정 요소와 밴드 쿼드 뒤·광학 앞에 숫자 형태(B) 또는 맞춤
+    # 비문자 패턴(A)을 그린다. 구현은 confuse_axis_38.py — 난수는 _oseed
+    # 파생 스트림만 쓰고 placer 에 예약하지 않는다(두 팔의 rects·밴드·획
+    # 평면이 같아야 한다). 없으면 아무 것도 안 하므로 기존 해시가 불변이다.
+    _conf = options.get("confuse")
+    if _conf is not None:
+        from confuse_axis_38 import confuse_apply
+        confuse_apply(_conf, img, _oseed, dict(
+            variant=variant, slant=aux_slant, seg_w=_seg_w, ink_small=ink_small,
+            glass=(px0, py0, px1, py1), band=(x0, y0, field_w, dh),
+            band_ext=(band_l, band_top, band_r, band_bot), margins=(mg_t, mg_b, mg_l, mg_r),
+            body_col=body_col, bg_col=bg_col, profile=profile, placer=placer,
+            seg_text=seg_text, seg_text_width=seg_text_width, glyph_mask=_glyph_mask,
+            font=_BEZEL_FONTS[0], W=W, H=H))
+
     # ── 광학 — 노이즈·블러·명암·비네팅·국소 그림자·연한 반사패치(결함 (7)) ──
     # 광학 노이즈도 넘겨받은 rng 에서 파생시킨다 — np.random 전역을 쓰면
     # 호출자가 np.random.seed 를 부른 경우에만 재현되고, 그렇지 않은 경로
@@ -3238,7 +3302,10 @@ def _render_once(value, rng, profile, pid, inverted, scene="panel", trait=None,
             continue
         gc_y = int(np.clip(ys.mean(), 0, H - 1))
         gc_x = int(np.clip(xs.mean(), 0, W - 1))
-        glare_base = body_col if options.get("isolated_optics") else int(img[gc_y, gc_x])
+        # 38차: confuse 옵션이 켜진 두 팔은 광학을 고정해야 하므로 몸체색 기준으로
+        # 통일한다(마스크 중심이 혼동 영역에 걸리면 팔마다 밝기가 달라진다).
+        glare_base = body_col if (options.get("isolated_optics")
+                                  or options.get("confuse")) else int(img[gc_y, gc_x])
         glare = min(255, glare_base + _orng.uniform(40, 90))
         msk = msk * alpha
         img = np.clip(img.astype(np.float32) * (1 - msk) + glare * msk,

@@ -8,6 +8,7 @@
 # 한 줄을 적는다.** 기존 화면으로 커버되면 화면을 늘리지 않는다.
 import base64
 import hashlib
+import io
 import json
 import os
 import re
@@ -17,7 +18,7 @@ import threading
 import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
-from urllib.parse import urlparse, parse_qs, unquote
+from urllib.parse import urlparse, parse_qs, unquote, quote
 
 import cv2
 
@@ -815,7 +816,7 @@ def _keep_rows_with_images(name, rows):
     return [r for r in rows if Path(r["id"]).stem in have]
 
 
-def _synth_dirs():
+def _synth_dirs(patterns=("synth_*", "gmscreen*")):
     """합성 코퍼스 폴더 — 한 단계 아래까지 본다.
 
     구판은 `synth_*` 바로 아래만 봤다. 그런데 세트로 나눠 굽는 코퍼스는
@@ -825,7 +826,7 @@ def _synth_dirs():
     — 남으면 첫 페이지가 404 폭탄이 되고 기본 코퍼스(cs[0])조차 깨진다.
     """
     out = []
-    for pat in ("synth_*", "gmscreen*"):
+    for pat in patterns:
         for d in sorted(HERE.glob(pat)):
             if not d.is_dir():
                 continue
@@ -984,7 +985,9 @@ def _synth_pred_rows(path):
 @route("/api/synth/corpora")
 def api_synth_corpora(qs):
     out = []
-    for n in _synth_dirs():
+    dirs = (_synth_dirs(("synth_review_local",)) if qs.get("group") == ["review"]
+            else _synth_dirs())
+    for n in dirs:
         rows = _synth_rows(n)
         profs = sorted({r.get("profile", "?") for r in rows})
         out.append({"name": n, "count": len(rows), "profiles": profs})
@@ -1062,6 +1065,7 @@ def api_synth_list(qs):
                 "w": r["w"], "h": r["h"], "box": r.get("box"), "quad": r.get("quad"),
                 "glass_quad": r.get("glass_quad"), "inverted": r.get("inverted"),
                 "dropped": r.get("dropped"), "rects": r.get("rects"),
+                "review_note": r.get("review_note"),
                 "pred": j.get("pred") if j else None,
                 "pred_score": round(j["score"], 3) if j else None,
                 "pred_iou": j.get("iou") if j else None,
@@ -2285,6 +2289,391 @@ def api_build(qs):
     return _build_stamp()
 
 
+# ── 실험 회차(작업대 '실험 회차' 탭, 2026-11-28) ──────────────────────────
+# 사람이 "매회차 실험의 목적과 결과를 프론트엔드에서 조회하고 싶다"고 했다.
+# 새 페이지가 아니라 작업대 탭으로 넣었다(사람 지시: 기존 프론트엔드를 재활용).
+# **읽기 전용** — 보고서의 `## N차 — ` 절과 칸반 카드(Goal·Handoff)를 글자
+# 그대로 보여 준다. 숫자를 다시 계산하지 않는다: 판정 문구는 제목·본문·
+# handoff 에서 찾은 글자고, 없으면 '판정 없음'이다. 회차 절 형식은 시기마다
+# 달라서(지시/Codex 판정/첫 문단) 목적은 첫 문단 글자 그대로다.
+REPO = HERE.parent.parent
+ROUND_REPORT = REPO / "docs" / "reports" / "budget-comparison-20261123.md"
+ROUND_KANBAN = REPO / "docs" / "kanban"
+_ROUND_HEAD = re.compile(r"^## (\d+)차 — (.*)$")
+_ROUND_DATE = re.compile(r"(20\d\d-\d\d(?:-\d\d)?)")
+_ROUND_CARD = re.compile(r"(\d+)차 결과")
+_ROUND_DIAG = re.compile(r"_diag/([A-Za-z0-9_\-]+)")
+# 제목·handoff 의 판정 문구 — 통과·미달 수가 있는 것부터. 셋째는 미달 수만 있다.
+_ROUND_VERDICT = (
+    re.compile(r"판정 조건 (\d+)개 중 (\d+)개 통과·(\d+)개 미달"),
+    re.compile(r"조건 (\d+)개 중 (\d+)개 통과·(\d+)개 미달"),
+    re.compile(r"조건 (\d+)개 중 (\d+)개 미달(?!\d)"),
+)
+
+
+def _round_plain(s):
+    """마크다운 강조·코드표만 걷어낸 한 줄 글자(표시용). 내용은 바꾸지 않는다."""
+    s = re.sub(r"\*\*(.+?)\*\*", r"\1", s).replace("`", "")
+    return re.sub(r"\s+", " ", s).strip()
+
+
+def _round_drop_parens(s):
+    """괄호 날개(날짜·판정 메모)를 떼어 제목의 '주제'만 남긴다. 한 겹까지만 겹친다.
+    마지막 ': ' 뒤가 판정 문구(통과·미달 수)면 그날개도 떼고, 공백은 한 칸으로 모은다."""
+    out, depth = [], 0
+    for ch in s:
+        if ch == "(":
+            depth += 1
+            continue
+        if ch == ")":
+            depth = max(0, depth - 1)
+            continue
+        if not depth:
+            out.append(ch)
+    topic = re.sub(r"\s+", " ", "".join(out)).strip(" —-:")
+    head, sep, tail = topic.rpartition(": ")
+    if sep and re.search(r"판정|통과|미달", tail):
+        topic = head
+    return topic.strip(" —-:")
+
+
+def _round_heads(lines):
+    out, cur = [], None
+    for i, l in enumerate(lines):
+        m = _ROUND_HEAD.match(l)
+        if m:
+            if cur:
+                cur["end"] = i
+            cur = dict(n=int(m.group(1)), start=i, title=m.group(2).strip())
+            out.append(cur)
+    if cur:
+        cur["end"] = len(lines)
+    return out
+
+
+def _round_section(text, name):
+    """카드의 `## name` 절 본문(다음 `## ` 까지). 없으면 빈 문자열. 칸반 표식 주석
+    (`<!-- kanban:goal:begin -->` 류)은 사람이 읽는 글이 아니라 걷어낸다."""
+    m = re.search(r"^## " + name + r"[ \t]*\n(.*?)(?=^## |\Z)", text, re.S | re.M)
+    return re.sub(r"<!--.*?-->", "", m.group(1)).strip() if m else ""
+
+
+def _round_cards():
+    """칸반 카드(진행·완료)에서 회차 번호 → 카드. Handoff·Result 에 'N차 결과'가
+    있는 카드만 이어 준다 — 회차 번호가 없는 옛 카드는 보고서만 보인다."""
+    out = {}
+    for sub in ("cards", "done"):
+        d = ROUND_KANBAN / sub
+        if not d.is_dir():
+            continue
+        for p in sorted(d.glob("*.md")):
+            try:
+                t = p.read_text(encoding="utf-8")
+            except OSError:
+                continue
+            fm = {}
+            if t.startswith("---"):
+                for l in t.split("\n")[1:]:
+                    if l.strip() == "---":
+                        break
+                    m = re.match(r"^([A-Za-z_]+):\s*(.*)$", l)
+                    if m:
+                        fm[m.group(1)] = m.group(2).strip()
+            hand, res = _round_section(t, "Handoff"), _round_section(t, "Result")
+            nums = {int(x) for x in _ROUND_CARD.findall(hand + "\n" + res)}
+            if not nums:
+                continue
+            card = dict(title=fm.get("title", p.stem), status=fm.get("status", "?"),
+                        claimed_by=fm.get("claimed_by", ""), where=sub, path=str(p),
+                        goal=_round_section(t, "Goal"), handoff=hand, result=res)
+            for n in sorted(nums):
+                out.setdefault(n, card)
+    return out
+
+
+def _round_verdict_lines(body):
+    """본문의 판정 문구 후보 — 글자 그대로(표시용으로 강조·머리 기호만 걷는다). 숫자를 세지 않는다.
+    ① 판정 소제목 중 결과 단어(미충족·충족·기각·채택·insufficient)가 들어 있는 것 ② 첫 문단(지시) 뒤의 '판정:' 로 시작하는
+    줄 ③ '채택하지 않는다·기각' 줄. '판정 아님'·'판정문'·'유효 판정' 같은 소제목과 지시의 근거('Codex … 판정("…")')는 뺀다."""
+    skip = next((i for i, l in enumerate(body) if not l.strip()), len(body))    # 첫 문단(지시)까지는 결과가 아니다
+    head, line, adopt = [], [], []
+    for i, l in enumerate(body):
+        s = l.strip()
+        if not s or s.startswith("|") or s.startswith("```"):
+            continue
+        if re.match(r"^#{2,4} ", s):
+            h = _round_plain(s.lstrip("# "))
+            if (re.match(r"^[\d.]*\s*판정\b", h) and re.search(r"미충족|충족|통과|기각|채택|insufficient|보류", h)
+                    and not re.search(r"아님|미검증|판정문", h)):
+                head.append(h[:90])
+            continue
+        t = re.sub(r"^([①-⑩]|\(\d\)|\d+\.)\s*", "", _round_plain(re.sub(r"^[-*]\s+", "", s)))
+        instruct = i < skip or re.match(r"(지시|Codex)", t)          # 지시 문단·'Codex …' 줄 = 이 회차 결과가 아니다
+        if not instruct and re.match(r"^판정\s*(?:조건\s*)?(?:[:：(]|미충족|충족)", t) \
+                and re.search(r"미충족|충족|통과|미달|실패|기각|채택|보류|insufficient", t) \
+                and not re.match(r"^판정\(Codex [\d:]+[^)]*\)\s*$", t):
+            line.append(t[:90])
+        if not instruct and re.search(r"(채택|기각)하지 않|미채택|채택 보류|채택 유보", t):
+            adopt.append(t[:90])
+    return (head + line + adopt)[:3]
+
+
+def _round_state(v):
+    """표시색만 가른다 — 조건 수가 있으면 미달 0 이면 통과, 아니면 미충족. 문구만 있으면 부정 문구(미충족·실패·
+    기각·채택하지 않음·insufficient)일 때만 '미충족'으로 세고, 그 밖은 '판정 없음'(집계하지 않는다)."""
+    if v["total"]:
+        return "pass" if v["failed"] == 0 else "fail"
+    if re.search(r"미충족|실패|미달|기각|채택하지|insufficient|보류", v["text"]):
+        return "fail"
+    return "none"
+
+
+def _round_verdict(title, body, card):
+    """제목 → 소제목/본문 문구 → handoff/본문의 통과·미달 수 순으로 찾는다. 못 찾으면 '판정 없음'."""
+    for i, rx in enumerate(_ROUND_VERDICT):
+        m = rx.search(title)
+        if m:
+            g = [int(x) for x in m.groups()]
+            if i == 2:                                   # 미달 수만 있다 — 통과는 나머지
+                total, b, a = g[0], g[1], g[0] - g[1]
+            else:
+                total, a, b = g
+            return dict(total=total, passed=a, failed=b, text=f"{a}통과·{b}미달", src="제목")
+    m = re.search(r"판정 (?:조건 )?(미충족|충족)", title)
+    if m:
+        return dict(total=None, passed=None, failed=None, text=m.group(1), src="제목")
+    text = (card["handoff"] if card else "") + "\n" + "\n".join(body)
+    for i, rx in enumerate(_ROUND_VERDICT):
+        m = rx.search(text)
+        if m:
+            g = [int(x) for x in m.groups()]
+            if i == 2:
+                total, b, a = g[0], g[1], g[0] - g[1]
+            else:
+                total, a, b = g
+            return dict(total=total, passed=a, failed=b, text=f"{a}통과·{b}미달", src="handoff/본문")
+    for t in _round_verdict_lines(body):
+        return dict(total=None, passed=None, failed=None, text=t[:90], src="본문 문구")
+    return dict(total=None, passed=None, failed=None, text="판정 없음", src=None)
+
+
+def _round_purpose(body):
+    """절의 첫 문단들 — '지시'/'Codex' 로 시작하는 것이 앞쪽에 있으면 그것, 아니면 첫 문단."""
+    paras, cur = [], []
+    for l in body[:40]:
+        if not l.strip() or l.startswith("#") or l.startswith("|") or l.startswith("```"):
+            if cur:
+                paras.append(" ".join(cur))
+            cur = []
+            continue
+        cur.append(l.strip())
+    if cur:
+        paras.append(" ".join(cur))
+    if not paras:
+        return ""
+    pick = next((p for p in paras[:6] if re.match(r"(지시|Codex)", _round_plain(p))), paras[0])
+    return _round_plain(pick)
+
+
+# 사람 지시(2026-11-28): "목적은 간단하게 표시해도 된다. 내가 진짜 보고 싶은 건 자세한 결론과 그 결론의 근거가 되는
+# 실험 결과다. 숫자가 아닌 사진 — 이 사진의 어떤 점을 제대로 인식 못해서 기각이다. 글은 많을수록 오히려 안 읽어".
+# 절 머리에 `**목적**`·`**결론**`·`**근거 사진**` 표식이 있는 회차(71차~)는 그것을 먼저 주고, 없는 옛 회차는
+# 절이 가리키는 정본 폴더의 판(panels/) 을 찾아 준다. 숫자는 다시 세지 않고 글자 그대로다.
+_ROUND_KIND_KO = dict(neg_blank="음성이 빈 판독으로 바뀐 장면", neg_recovered="음성 확정이 해소된 장면",
+                      neg_new="새로 확정된 음성", loss_real="실촬에서 정답을 잃은 장면",
+                      gain="정답으로 바뀐 장면", loss="오답으로 바뀐 장면", new_wrong="새로 확정된 오답",
+                      new_wrong_labeled="새로 확정된 오답(라벨 있는 장면)", dc238_lost_correct="DC238 에서 정답을 잃은 장면",
+                      control="대조 장면")
+_ROUND_IMG_CACHE = {}                                   # (경로, 수정 시각, 폭) → JPEG 바이트
+
+
+def _round_lead(body):
+    """절의 `**목적**` 문단(한 줄)과 `**결론**` 문단(이어지는 번호 줄까지)을 글자 그대로. 표식이 없으면 빈 문자열."""
+    def block(name, multi):
+        for i, l in enumerate(body):
+            if l.strip().startswith(f"**{name}**"):
+                out = [body[i].strip()]
+                for q in body[i + 1:]:
+                    s = q.strip()
+                    if s.startswith("**") or re.match(r"^#{1,6} ", s) or s.startswith("|") or s.startswith("```"):
+                        break
+                    if not s:
+                        if not multi:
+                            break
+                        out.append("")
+                        continue
+                    if multi and not re.match(r"\d+\.\s", s):
+                        break
+                    out.append(s)
+                return "\n".join(out).strip()
+        return ""
+    return dict(purpose=block("목적", False), conclusion=block("결론", True))
+
+
+_ROUND_PANEL_SUBS = ("eval/panels", "panels", "eval/queue", "queue")     # 판 폴더 이름 — 시기마다 다르다(44차~ panels, 앞은 queue)
+
+
+def _round_diag_owners(lines):
+    """_diag 폴더 이름 → 그 폴더를 **처음** 언급한 회차 번호. 어떤 회차의 산출인지 가르는 데 쓴다 —
+    남의 회차 판을 이 회차의 근거로 보이지 않게 한다."""
+    own = {}
+    for h in _round_heads(lines):
+        for name in _ROUND_DIAG.findall("\n".join(lines[h["start"] + 1:h["end"]])):
+            own.setdefault(name, h["n"])
+    return own
+
+
+def _round_photos(n, body, own):
+    """근거 사진(최대 6장) — ① 절의 `**근거 사진**` 밑 `- `file.png` — 캡션` 줄(폴더는 머리글의 `assets_dev/train/_diag/…/`)
+    ② 없으면 이 회차 절이 언급한 _diag 폴더 가운데 **이 회차가 처음 언급한 것**이나 이름에 회차 번호가 든 것의
+    판 폴더(eval/panels·panels·eval/queue·queue). 캡션은 매니페스트의 kind, 없으면 파일 이름. img 는 줄인 본문(/roundimg),
+    full 은 원본(/img)이다. 파일이 없는 줄은 뺀다."""
+    rows, base, pairs = [], "", []
+    for i, l in enumerate(body):
+        if l.strip().startswith("**근거 사진**"):
+            m = re.search(r"`assets_dev/train/(_diag/[A-Za-z0-9_\-/]+)/`", l)
+            base = m.group(1) if m else ""
+            for q in body[i + 1:]:
+                t = q.strip()
+                if not t:
+                    continue
+                pm = re.match(r"^- `([^`/\\]+\.png)` — (.+)$", t)
+                if not pm:
+                    break
+                pairs.append((pm.group(1), pm.group(2)))
+            break
+    if base and pairs:
+        for f, cap in pairs[:6]:
+            rel = f"{base}/{f}"
+            if not (HERE / rel).is_file():
+                continue
+            fr = rel[:-len("_crops.png")] + "_frame.png"
+            native = f.endswith("_crops.png") and (HERE / fr).is_file()
+            rows.append(dict(file=f, caption=cap, img=f"/roundimg?f={quote(rel, safe='/')}&w=720",
+                             full=f"/img/{quote(fr if native else rel, safe='/')}", native=native))
+        return dict(rows=rows, src="보고서 절")
+    # 옛 회차 — 이 회차의 산출인 폴더의 판. 이 회차가 처음 언급한 폴더를 먼저, 그다음 이름에 회차 번호가 든 폴더.
+    # 연기·실패·무효 실행 폴더(smoke·failed·invalid·_run)는 정본이 아니라 뺀다.
+    ms = []
+    for x in _ROUND_DIAG.findall("\n".join(body)):
+        if x not in ms:
+            ms.append(x)
+    num = re.compile(r"(?<!\d)%d(?!\d)" % n)
+    names = sorted((x for x in ms if own.get(x) == n or num.search(x)), key=lambda x: (own.get(x) != n, ms.index(x)))
+    for name in names:
+        if re.search(r"smoke|failed|invalid|_run", name):
+            continue
+        for sub in _ROUND_PANEL_SUBS:
+            d = HERE / "_diag" / name / sub
+            if not d.is_dir():
+                continue
+            man = {}
+            for mj in ("manifest_public.json", "manifest.json"):
+                if (d / mj).is_file():
+                    try:
+                        j = json.loads((d / mj).read_text(encoding="utf-8"))
+                        man = {r.get("png"): r for r in (j.get("rows") or []) if isinstance(r, dict) and r.get("png")}
+                    except (OSError, ValueError):
+                        man = {}
+                    break
+            for p in sorted(d.glob("*.png"))[:6]:
+                kind = str((man.get(p.name) or {}).get("kind", ""))
+                rel = f"_diag/{name}/{sub}/{p.name}"
+                rows.append(dict(file=p.name, caption=_ROUND_KIND_KO.get(kind, kind or p.stem),
+                                 img=f"/roundimg?f={quote(rel, safe='/')}&w=1400", full=f"/img/{quote(rel, safe='/')}", native=False))
+            if rows:
+                return dict(rows=rows, src=f"_diag/{name}/{sub}")
+    return dict(rows=[], src=None)
+
+
+def _round_img(qs):
+    """회차 탭 근거 사진 — _diag 안의 PNG 를 화면 폭(w, 최대 2400)으로 줄인 JPEG. 원본은 /img/ 으로 직접 연다.
+    _diag 밖과 .png 가 아닌 것은 내주지 않는다."""
+    f = unquote(qs.get("f", [""])[0]).replace("\\", "/")
+    w_ = qs.get("w", ["1400"])[0]
+    w = min(2400, max(200, int(w_) if w_.isdigit() else 1400))
+    p = (HERE / f).resolve()
+    ok = f.startswith("_diag/") and ".." not in f and f.lower().endswith(".png")
+    try:
+        p.relative_to((HERE / "_diag").resolve())
+    except ValueError:
+        ok = False
+    if not ok or not p.is_file():
+        return None
+    key = (str(p), p.stat().st_mtime_ns, w)
+    if key not in _ROUND_IMG_CACHE:
+        with Image.open(p) as im:
+            im = im.convert("RGB")
+            if im.width > w:
+                im = im.resize((w, max(1, round(im.height * w / im.width))), Image.BILINEAR)
+            buf = io.BytesIO()
+            im.save(buf, "JPEG", quality=88)
+        _ROUND_IMG_CACHE[key] = buf.getvalue()
+        if len(_ROUND_IMG_CACHE) > 60:
+            _ROUND_IMG_CACHE.pop(next(iter(_ROUND_IMG_CACHE)))
+    return _ROUND_IMG_CACHE[key]
+
+
+def _round_index():
+    """보고서 회차 절 전부의 목록(본문 없음 — 상세는 /api/round)."""
+    lines = ROUND_REPORT.read_text(encoding="utf-8").split("\n")
+    cards = _round_cards()
+    rounds = []
+    for h in _round_heads(lines):
+        body = lines[h["start"] + 1:h["end"]]
+        v = _round_verdict(h["title"], body, cards.get(h["n"]))
+        v["state"] = _round_state(v)
+        diag = []
+        for name in _ROUND_DIAG.findall("\n".join(body[:60])):
+            if name not in diag:
+                diag.append(name)
+        m = _ROUND_DATE.search(h["title"])
+        rounds.append(dict(
+            n=h["n"], line=h["start"] + 1, n_lines=h["end"] - h["start"], title=_round_plain(h["title"]),
+            topic=_round_drop_parens(h["title"]), date=(m.group(1) if m else ""), verdict=v,
+            purpose=_round_purpose(body), diag=diag[:4],
+            subsections=[_round_plain(l.lstrip("# ")) for l in body if re.match(r"^### ", l)][:14],
+            card=({k: cards[h["n"]][k] for k in ("title", "status", "claimed_by", "where", "path")} if h["n"] in cards else None)))
+    rounds.sort(key=lambda r: r["n"])
+    return rounds
+
+
+@route("/api/rounds")
+def api_rounds(qs):
+    if not ROUND_REPORT.exists():
+        return {"error": f"보고서가 없다: {ROUND_REPORT}"}
+    rounds = _round_index()
+    return dict(report=str(ROUND_REPORT), rounds=rounds,
+                counts=dict(n=len(rounds), passed=sum(r["verdict"]["state"] == "pass" for r in rounds),
+                            failed=sum(r["verdict"]["state"] == "fail" for r in rounds),
+                            none=sum(r["verdict"]["state"] == "none" for r in rounds),
+                            with_card=sum(1 for r in rounds if r["card"]),
+                            note="통과·미달 수는 제목/handoff/본문의 문구에서 찾은 글자 그대로다. 수가 없는 회차는 본문의 판정 문구를 보이고, "
+                                 "부정 문구(미충족·실패·기각·채택하지 않음)만 '미충족'으로 센다 — 나머지는 판정 없음(진단)이다."))
+
+
+@route("/api/round")
+def api_round(qs):
+    """한 회차의 상세 — 먼저 볼 것(lead: 절의 목적·결론 문단, photos: 근거 사진)과 보고서 절 원문(마크다운 그대로)·
+    카드(Goal·Handoff·Result) 원문."""
+    try:
+        n = int(qs.get("n", ["0"])[0])
+    except ValueError:
+        return {"error": "n 은 정수"}
+    if not ROUND_REPORT.exists():
+        return {"error": f"보고서가 없다: {ROUND_REPORT}"}
+    lines = ROUND_REPORT.read_text(encoding="utf-8").split("\n")
+    h = next((x for x in _round_heads(lines) if x["n"] == n), None)
+    if h is None:
+        return {"error": f"{n}차 절이 없다"}
+    rounds = {r["n"]: r for r in _round_index()}
+    card = _round_cards().get(n)
+    body = lines[h["start"] + 1:h["end"]]
+    return dict(round=rounds[n], body="\n".join(lines[h["start"]:h["end"]]),
+                lead=_round_lead(body), photos=_round_photos(n, body, _round_diag_owners(lines)),
+                card=({k: card[k] for k in ("title", "status", "claimed_by", "where", "path", "goal", "handoff", "result")} if card else None))
+
+
 @route("/api/selftest")
 def api_selftest(qs):
     """좌표 파이프라인 전수 점검 — 저장된 라벨 전부를 원본 파일과 대조한다.
@@ -2456,6 +2845,9 @@ class Handler(BaseHTTPRequestHandler):
         if u.path == "/synth":
             self._send_page("synth_view.html", "/synth")
             return
+        if u.path == "/review":
+            self._send_page("synth_view.html", "/synth")
+            return
         if u.path == "/profedit":
             self._send_page("prof_edit.html", "/profedit")
             return
@@ -2536,6 +2928,14 @@ class Handler(BaseHTTPRequestHandler):
                 self._send(404, b"cache miss", "text/plain")
                 return
             self._send(200, f.read_bytes(), "image/jpeg")
+            return
+        if u.path == "/roundimg":
+            # 회차 탭 근거 사진(줄인 본문) — 원본은 /img/ 로 직접 연다.
+            b = _round_img(qs)
+            if b is None:
+                self._send(404, b"not found", "text/plain")
+                return
+            self._send(200, b, "image/jpeg")
             return
         if u.path.startswith("/api/"):
             fn = ROUTES.get(u.path)
@@ -2929,6 +3329,37 @@ class Handler(BaseHTTPRequestHandler):
         self._json({"error": "unknown api"}, 404)
 
 
+class SynthReviewHandler(Handler):
+    """Serve only the prepared synthetic gallery on the review listener."""
+
+    def do_GET(self):
+        url = urlparse(self.path)
+        qs = parse_qs(url.query)
+        if url.path == "/":
+            self.send_response(302)
+            self.send_header("Location", "/review")
+            self.end_headers()
+            return
+        if url.path == "/review":
+            self._send(200, SYNTH_HTML.read_bytes(), "text/html; charset=utf-8")
+            return
+        if url.path == "/api/synth/corpora":
+            self._json(api_synth_corpora({"group": ["review"]}))
+            return
+        if url.path in ("/api/synth/list", "/synthimg"):
+            corpus = qs.get("dir", [""])[0]
+            if corpus.startswith("synth_review_local/") and corpus in _synth_dirs(("synth_review_local",)):
+                if url.path == "/api/synth/list":
+                    return super().do_GET()
+                image_id = qs.get("id", [""])[0]
+                if re.fullmatch(r"[a-z0-9-]+", image_id):
+                    return super().do_GET()
+        self._send(404, b"not found", "text/plain")
+
+    def do_POST(self):
+        self._send(405, b"read only", "text/plain")
+
+
 def main(argv=None) -> int:
     argv = sys.argv[1:] if argv is None else argv
     port = 8777
@@ -2938,8 +3369,16 @@ def main(argv=None) -> int:
         except ValueError:
             print(f"포트 값이 이상하다: {argv[0]}")
             return 2
-    srv = ThreadingHTTPServer(("127.0.0.1", port), Handler)
-    print(f"webtool: http://127.0.0.1:{port}/  (Ctrl+C 중지)")
+    host = "127.0.0.1"
+    handler = Handler
+    if len(argv) == 3 and argv[1] == "--review-host":
+        host = argv[2]
+        handler = SynthReviewHandler
+    elif len(argv) > 1:
+        print("사용법: webtool.py [포트 [--review-host 주소]]")
+        return 2
+    srv = ThreadingHTTPServer((host, port), handler)
+    print(f"webtool: http://{host}:{port}/  (Ctrl+C 중지)")
     srv.serve_forever()
     return 0
 

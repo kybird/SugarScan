@@ -151,7 +151,7 @@ function tile(it) {
                       [it.box[2],it.box[3]],[it.box[0],it.box[3]]] : it.quad;
   const bw = _g ? (_g[1][0] - _g[0][0]) : 0;
   const bh = _g ? (_g[3][1] - _g[0][1]) : 0;
-  const negTag = !_g
+  const negTag = !_g && !it.review_note
     ? (it.neg_reason ? ` · <span style="color:#ff9f0a">${it.neg_reason}</span>`
                      : ' · <span style="color:#ff9f0a">음성</span>')
     : "";
@@ -159,7 +159,7 @@ function tile(it) {
     `<span><b>${it.label ?? "—"}</b> · ${it.profile ?? ""}` +
     (it.inverted ? ' · <span style="color:#ff9f0a">반전</span>' : "") +
     `${negTag}</span>` +
-    `<span class="muted">${_g ? "밴드 " + Math.round(bw) + "×" + Math.round(bh) : "상자 없음"}` +
+    `<span class="muted">${_g ? "밴드 " + Math.round(bw) + "×" + Math.round(bh) : it.review_note ? "" : "상자 없음"}` +
     (it.dropped && it.dropped.length ? ` · 탈락 ${it.dropped.length}` : "") +
     (it.pred ? ` · <span style="color:#ff453a">${ARM}점수 ${it.pred_score}` +
                (it.pred_iou != null ? ` IoU ${it.pred_iou}` : "") + `</span>`
@@ -183,7 +183,12 @@ function tile(it) {
           ["A_gt", "A" + sfx, "B_gt", dep].map(cell).filter(Boolean)
           .join(" · ") + `</span>`;
       })() : "");
+  const note = document.createElement("div");
+  note.className = "muted";
+  note.style.cssText = "width:100%;padding:0 8px 8px;box-sizing:border-box";
+  note.textContent = it.review_note || "";
   fig.append(cv, cap);
+  if (it.review_note) fig.append(note);
   const img = new Image();
   img.onload = () => paint(cv, it, img, 1);
   img.onerror = () => {
@@ -198,9 +203,10 @@ function tile(it) {
   };
   img.src = `/synthimg?dir=${encodeURIComponent(st.dir)}&id=${encodeURIComponent(it.id)}`;
   cv.onclick = () => {
+    if (!img.naturalWidth) return;
     const bc = $("bigc"); paint(bc, it, img, 1);
     $("bigcap").textContent = `${it.id} · 값 ${it.label} · ${it.profile} · ${it.w}×${it.h}` +
-      (ARM ? ` · 팔 ${ARMID}` : "");
+      (ARM ? ` · 팔 ${ARMID}` : "") + (it.review_note ? ` · ${it.review_note}` : "");
     $("big").style.display = "flex";
   };
   return fig;
@@ -208,7 +214,7 @@ function tile(it) {
 
 async function loadReal() {
   const box = $("real");
-  if (!st.profile) {
+  if (!st.profile || location.pathname === "/review") {
     box.style.display = "none";
     return;
   }
@@ -269,14 +275,18 @@ function fillArms() {
 }
 
 async function boot() {
-  const r = await api("/api/synth/corpora");
+  const requested = new URLSearchParams(location.search).get("dir");
+  const review = location.pathname === "/review" || requested?.startsWith("synth_review_local/");
+  const r = await api("/api/synth/corpora" + (review ? "?group=review" : ""));
   const cs = r.corpora || [];
   if (!cs.length) { $("grid").innerHTML =
       '<p class="muted">합성 코퍼스가 없다 — synth_panel.py gen 으로 먼저 굽는다.</p>';
     return; }
   const sel = $("corpus");
   cs.forEach(c => sel.append(new Option(`${c.name} (${c.count})`, c.name)));
-  st.dir = cs[0].name;
+  const preferred = requested || (review ? "synth_review_local/20-가로이동-합성원본" : "");
+  st.dir = cs.find(c => c.name === preferred)?.name || cs[0].name;
+  sel.value = st.dir;
   const fill = () => {
     const c = cs.find(x => x.name === st.dir);
     const p = $("profile"); p.innerHTML = '<option value="">전체</option>';
@@ -315,5 +325,8 @@ async function boot() {
     if (e.key === "ArrowLeft") $("prev").click();
   };
 }
-boot();
+boot().catch(() => {
+  $("real").style.display = "none";
+  $("grid").textContent = "코퍼스 목록을 불러오지 못했습니다. 웹툴 서버를 확인한 뒤 새로고침하세요.";
+});
 </script>
