@@ -1,7 +1,7 @@
 ---
 name: work-loop
 description: Unattended kanban loop — pick a card, resolve it with objective evidence, park judgment calls and move on. Board is the only task list; converge, don't diverge.
-skill-version: 14
+skill-version: 15
 ---
 # When to use
 
@@ -56,7 +56,17 @@ skill-version: 14
 ```
 밤샘 작업 쿼터 워치독 실행이다. 아래 절차를 순서대로 그대로 수행하라.
 1. <WS>/.zcode/overnight/TASK.md을 읽는다. 파일이 없거나 status가 'inactive' 또는 'done'이면:
-   어떤 작업도 하지 말고 "워치독: 할 일 없음" 한 줄만 출력하고 즉시 종료한다.
+   종료 전에 보드(docs/kanban/cards/)에 status가 'doing'이고 claimed_by가 GLM-5.3인 카드가 있는지 본다.
+   - 그런 카드가 없으면: 어떤 작업도 하지 말고 "워치독: 할 일 없음" 한 줄만 출력하고 즉시 종료한다.
+   - 있고 claimed_at이 1시간 이내면(클레임 살아 있음): 다른 세션이 그 카드를 잡고 있는 중이므로 어떤
+     작업도 하지 말고 "워치독: 할 일 없음(보드 doing <제목> — 다른 세션 클레임 유효)" 한 줄만 출력하고
+     즉시 종료한다.
+   - 있고 claimed_at이 1시간을 지났으면(클레임 만료 = 작업 세션이 죽은 상태): "워치독: 보드 doing
+     불일치(<제목>·클레임 만료) — 인계 시작" 한 줄을 출력하고, TASK.md의 status를 'running'으로 고치고
+     heartbeat.txt에 인계 사실과 현재 시각을 append한 뒤, 그 카드의 마지막 handoff·정본 폴더부터 확인해
+     완료된 단계는 재사용하고 빠진 단계부터 이어서 3~4의 절차(우선 CLAIM 보고·10분 대기로 살아 있는
+     세션 부재를 재확인)를 수행한다.
+
 2. status가 'running'이면 <WS>/.zcode/overnight/heartbeat.txt를 확인한다(파일이 없으면 비어있는
    것으로 본다). 마지막 줄의 타임스탬프가 현재 시각 기준 20분 이내면 다른 세션이 작업 중인
    것이므로 "워치독: 작업 세션 생존 확인" 한 줄만 출력하고 종료한다.
@@ -70,8 +80,9 @@ skill-version: 14
    append하고, 완료되면 TASK.md의 status를 'done'으로 수정한 뒤 "워치독: 작업 인계 완료"라고
    보고한다.
 참고: 이 실행이 여기까지 도달했다는 것 자체가 모델 쿼터가 살아있다는 뜻이다. 쿼터 소진 상태면
-이 실행은 모델 호출 단계에서 실패하고 비용 없이 다음 주기로 넘어간다. TASK.md가 inactive인
-평소에는 절대 다른 작업을 시작하지 마라.
+이 실행은 모델 호출 단계에서 실패하고 비용 없이 다음 주기로 넘어간다. 보드에 클레임이 살아 있는
+doing 카드가 있는 평소에는 절대 다른 작업을 시작하지 마라(클레임 만료인 doing 카드는 위 1의
+인계 예외다).
 ```
 
 # Loop graph
@@ -145,11 +156,20 @@ pick → work → 판정 ─ done / handoff / abandon / supersede / unpick(반�
    commit in the primary from here. `LLM_WIKI_WORKTREE_LOCAL=1` restores per-worktree
    boards.
 
-8. **Interrupt cards go to the unaffiliated backlog.** Follow-ups, user requests, bug cards
-   discovered mid-work → `card new "<제목>" --goal "…"` with **no** `--milestone` (2026-09-21
-   규약): never glue new work onto a live milestone — that is a scope change the CLI guards
-   with `--scope-amend`. The morning ritual triages the backlog — (가) a new milestone,
-   (나) an explicit scope change, (다) `abandon`; '나중에' is not an outcome.
+8. **Interrupt cards land in 무소속.** Follow-ups, user requests, bug cards
+   discovered mid-work → `card new "<제목>" --goal "…"` — a card born without
+   `--milestone` is auto-attached to the **무소속** milestone (2026-10-15 규약,
+   plan.md 3.8): never glue new work onto a live milestone — that is a scope change
+   the CLI guards with `--scope-amend` (무소속 itself has no seal — no finish line).
+   The morning ritual triages the backlog — (가) 사후 편입: bundle same-purpose
+   cards (concluded ones too, via `--retro "<사유>"`) under a new milestone,
+   (나) an explicit scope change, (다) leave in 무소속 (legal resting state);
+   delaying a *spotted* retro-bundle candidate is the only '나중에' that is
+   forbidden.
+8a. **Search right after pick.** Before touching code, run `llm-wiki search
+   "<card Goal keywords> <files/commands you are about to touch>"` — the
+   session-start ritual is topic-level and misses task-level knowledge; episodes
+   are only memory if retrieved at the moment of need (2026-10-15 설계 §4).
 
 # Splitting (supersede) — divergence guard
 

@@ -138,4 +138,4 @@ tags: [index]
 - Total patterns: 27
 - Total anti-patterns: 60
 - Total answers: 0
-- Last updated: 2026-11-19
+- Last updated: 2026-11-26
