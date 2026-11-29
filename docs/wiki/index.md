@@ -52,6 +52,7 @@ tags: [index]
 | [[split-rng-per-independent-axis]] | 한 난수열을 여러 축이 나눠 쓰면, 한 축이 난수를 하나 더 소비하는 것만으로 |  |
 | [[target-defined-by-the-label-not-the-generator]] | 합성으로 학습해 실촬을 맞히는 것이 목표라면, **무엇을 맞힐 것인가의 정의는 |  |
 | [[tolerant-decode-with-preservation]] | 모르는 값을 만나면 **관용하되 보존한다.** 기본값으로 치환하고 그대로 되돌려 쓰면, 관용이 곧 데이터 파괴가 된다. | 관용 디코드, unknown 보존, additive-only, fromWireName, orElse, MeasurementTag, ReadingSource, GlucoseUnit |
+| [[verify-logs-progress-not-process-existence]] | "잘 돌아가는가"에 대한 증거는 **로그의 진행**(단계 스탬프가 앞으로 가는 것)이지, 프로세스 존재·메모리 증가가 아니다. | 진행은 로그로, 프로세스 생존은 진행 증거 아님, 단계 스탬프 로그 |
 | [[verify-premises-before-executing]] | 지시서를 받으면 **적힌 대로 하기 전에 전제가 사실인지 먼저 잰다.** 지시서를 쓴 | 전제 실측, 지시서 검증, 요약 먼저, 위임 안전장치 |
 | [[verify-symptom-before-hypothesis]] | 사용자가 "안 된다"고 하면 가설을 세우기 전에 **증상이 나온 자리를 직접 본다.** | 증상 먼저, 현장 조회, ls 한 번, 가설보다 조회, 코드보다 데이터 |
 | [[visual-comparison-sheet-conventions]] | 사람이 합성·모델 산출물을 눈검하는 비교 시트(아틀라스·몽타주·A/B판)는 | 사람 검수 시트 규약, 검수 시트, 몽타주 판, A/B판 관행, comparison sheet conventions |
@@ -64,7 +65,9 @@ tags: [index]
 |------|------|------|
 | [[ad-hoc-ruler-beside-the-committed-one]] | 같은 축을 재는 측정 스크립트가 이미 저장소에 있는데, 그걸 찾지 않고 그 자리에서 | 즉석 자, 자가 있는데 새로 잼, 측정 스크립트 중복, ad hoc ruler, 재현 불가 수치 |
 | [[aggregate-hides-stratified-failure]] | 소수 층의 심각한 실패가 다수 층에 희석되어 **지표에서 사라진다.** 그리고 그 소수 층이 하필 제품에서 중요한 경우가 많다. | 층화, 평균에 묻힌다, stratify, 전체 정확도, 가로 화면, 소수 클래스, 대조군, control group, 표본이 작다 |
+| [[assumed-equivalence-without-shape-contrast]] | "eval 모드 BatchNorm 은 배치 크기와 무관" 같은 **이론적으로 맞는 등가 주장**은, 형태를 실제로 바꿔 실행해 행 단위 대조하기 전까지는 등가가 아니다. | 배치화 동치 가정, cuDNN 알고리즘 선택, conf 4째 자리 흔들림, eval BN 배치 무관 가정 |
 | [[backup-list-by-importance-not-by-what-writes]] | 중요한 자산을 떠 놓고 안심한다. | 백업, 덮어쓰기, 무인 실행, 밤샘, 소실, 재생성 가능, 시드, np.random, synth_screens |
+| [[bool-aggregate-eats-string-status-key]] | 관문 결과를 dict 로 모아 `all(v is True ...)` 로 집계할 때 **비-bool 키(상태 문자열)가 같이 들어 있으면** 하위 조건이 전부 참이어도 `passed` 가 항상 false 로 계산된다. | gate 집계 버그, 거짓 음성 gate, control_status 문자열 집계, passed false 전부 참, bool 집계에 문자열 상태 키 |
 | [[bounds-check-as-correctness-proof]] | 파손된 좌표를 보정할 때 **결과가 이미지 경계 안에 들어오는지**로 맞았는지 판정하는 것. | 경계 통과를 정답으로 오인, oob 검사 과신, audit_oob.py, oob, 경계 초과 |
 | [[comparison-across-different-denominators]] | 비교 출력이 두 수치를 나란히 인쇄한다. | 분모가 다른 비교, 다른 물건을 나란히, 같은 이름 다른 기준, denominator mismatch |
 | [[contract-guard-too-narrow]] | "이 메서드는 예외를 던지지 않는다"고 문서에 적어 두고, `try` 는 **위험해 보이는 호출 하나만** 감싸는 것. | 좁은 try, 계약보다 좁은 방어, GlucoseScanner.offer, _recognizeSafely, glucose_scanner.dart |
@@ -93,6 +96,7 @@ tags: [index]
 | [[metric-path-not-under-test]] | 측정값이 나쁘면 **측정 대상**(모델·기하·데이터)에 대한 가설만 세우고, **측정하는 코드**(채점 스크립트·전처리 로더·GT 조립)는 옳다고 전제하는 것. | 계측 경로, 채점 스크립트, 평가 스크립트, eval_reader, 지표가 낮다, 모델이 나쁘다, 기준선 저평가, measurement bug, harness bug |
 | [[mixed-image-decode-conventions]] | `cv2.imread` 는 EXIF orientation 을 **자동 적용**하고, `PIL.Image.open` 은 **무시**한다. | EXIF 관례 불일치, cv2 vs PIL, exif_transpose, cv2.imread, getexif, orientation, build_cache_v2, golden_bench |
 | [[model-invents-what-it-cannot-see]] | 입력에 없는 것을 모델이 **높은 확신으로 만들어낸다.** 그리고 그 값이 그럴듯해서 안전망을 통과한다. | 지어낸다, 환각, hallucination, 안 보이는 자리, 사전분포, prior, 크롭 잘림, CTC, 마지막 자리, 없는 숫자 |
+| [[npz-member-access-inside-loop]] | `np.load()` 의 NpzFile 멤버 접근(`z["crops"][i]`)은 **접근마다 압축 npz 전체를 푼다**. | npz 멤버 루프 접근, npz 전체 해제, NpzFile 인덱싱, 308MiB, npz 루프 스톨 |
 | [[padding-as-content]] | CTC 라벨 배열의 blank(클래스 10)를 필터하지 않고 문자열로 조인해 `"90" + "10"` → `"9010"` 이 된 것. | blank 조인, 패딩 직렬화, greedy_decode, NUM_CLASSES, ctc_reader_v2.py, blank |
 | [[partial-file-read-as-complete-result]] | 증분 기록 파일(평가 jsonl, 로그)을 '존재'만 보고 완결로 읽어 판정하면 | 부분 파일 판정 |
 | [[partial-update-desyncs-canonical]] | ```dart | 부분 수정, 정본 미갱신, GlucoseRepository.update, valueMgdl, enteredValue, Value.absent, glucose_repository.dart |
@@ -135,7 +139,7 @@ tags: [index]
 ## Statistics
 
 - Total concepts: 10
-- Total patterns: 27
-- Total anti-patterns: 60
+- Total patterns: 28
+- Total anti-patterns: 63
 - Total answers: 0
-- Last updated: 2026-11-26
+- Last updated: 2026-11-29
