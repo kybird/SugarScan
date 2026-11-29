@@ -31,6 +31,7 @@ def canonical(value):
 def source_hashes():
     files = [HERE / n for n in ("synth_panel.py", "synth_profiles.py", "synth_lcd.py",
              "synth_overrides.py", "synth_overrides.json", "lcd_layout.py", "device_scene.py",
+             "photo_meter_scene.py", "profile_meter_scene.py",
              "real_baseline.json", "measure_panel_stats.py", "build_cache_v2.py",
              "build_synth_coco.py", "safe_synth_build.py")]
     files += sorted((HERE / "fonts/dseg").glob("*.ttf"))

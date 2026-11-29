@@ -396,12 +396,14 @@ def build_scene_group_set(name, count, seed, out_root, scene="device",
                           roll_max=None, lowc_grain=False, wrinkle_glare_p=0.0,
                           code_p=0.0, far_p=0.0, zoom_min=None, jobs=1,
                           shard_size=200, seed_policy="fixed-shards-v1",
-                          resume=False, plan_only=False, target_mode="legacy"):
+                          resume=False, plan_only=False, target_mode="legacy", device_profile=None):
     from safe_synth_build import build_scene
     options = dict(scene=scene, plain_p=plain_p, degrade_spec=degrade_spec,
                    roll_max=roll_max, lowc_grain=lowc_grain,
                    wrinkle_glare_p=wrinkle_glare_p, code_p=code_p,
                    far_p=far_p, zoom_min=zoom_min, target_mode=target_mode)
+    if device_profile is not None:
+        options["device_profile"] = device_profile
     return build_scene(name, count, seed, out_root, options, jobs=jobs,
                        shard_size=shard_size, seed_policy=seed_policy,
                        fresh=fresh, resume=resume, plan_only=plan_only)
@@ -500,12 +502,16 @@ def main():
     ap.add_argument("--seed-policy", choices=("fixed-shards-v1", "legacy-jobs-v0"),
                     default="fixed-shards-v1")
     ap.add_argument("--target-mode", choices=("legacy", "experimental_v2"), default="legacy")
-    ap.add_argument("--scene", choices=("device", "panel", "mixed"), default="device")
+    ap.add_argument("--scene", choices=("device", "panel", "mixed", "photo_device", "profile_device"), default="device")
+    ap.add_argument("--device-profile",
+                    help="profile_device scene groups only; omit to sample all supported meters")
     ap.add_argument("--code-p", type=float, default=None)
     ap.add_argument("--roll-max", type=float, default=None)
     ap.add_argument("--lowc-grain", action="store_true")
     ap.add_argument("--wrinkle-glare-p", type=float, default=None)
     args = ap.parse_args()
+    if args.device_profile and (args.scene != "profile_device" or not args.scene_group):
+        ap.error("--device-profile requires --scene profile_device and --scene-group")
 
     out_root = Path(args.out)
     names = [s.strip() for s in args.sets.split(",") if s.strip()]
@@ -532,7 +538,7 @@ def main():
             far_p=args.far_p, zoom_min=args.zoom_min, jobs=args.jobs,
             shard_size=args.shard_size, seed_policy=args.seed_policy,
             target_mode=args.target_mode, fresh=args.fresh, resume=args.resume,
-            plan_only=args.plan_only)
+            plan_only=args.plan_only, device_profile=args.device_profile)
 
     seeds = {}
     for name in names:

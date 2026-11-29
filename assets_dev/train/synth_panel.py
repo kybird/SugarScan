@@ -1186,7 +1186,10 @@ def render_panel(value, rng, profile=None, scene="panel", trait=None,
     _sp.SEVEN_KIND = (trait.get("seven") if trait is not None
                       and "seven" in trait else
                       ("7s" if _r7 < SEVEN_3SEG_P else "7"))
-    if profile is None:
+    if scene == "profile_device":
+        from profile_meter_scene import CASINGS, lcd_profile
+        profile = lcd_profile(profile["id"] if profile is not None else rng.choice(tuple(CASINGS)))
+    elif profile is None:
         # 가중치가 없으면 구판 경로 그대로 — rng.choices 는 randrange 와 난수
         # 소비가 달라서, 갈아끼우면 같은 시드가 다른 코퍼스를 낸다.
         profile = (TRAIN_PROFILES[rng.randrange(len(TRAIN_PROFILES))]
@@ -2001,9 +2004,10 @@ def _render_once(value, rng, profile, pid, inverted, scene="panel", trait=None,
     # 슬롯 필드가 mid 폭을 다 쓰고 쿼드는 그 필드 + 규약 여백이 된다.
     # REGIONS 에 선언이 있는 기기만 탄다 — 없으면 옛 경로 그대로.
     _region_lay = None
-    if lay is not None and pid in REGIONS and not _wide_row:
+    regions = profile.get("regions", REGIONS.get(pid))
+    if lay is not None and regions is not None and not _wide_row:
         _region_lay = build_layout(
-            LRect(float(px0), float(py0), float(px1), float(py1)), REGIONS[pid])
+            LRect(float(px0), float(py0), float(px1), float(py1)), regions)
         _mid = _region_lay[LMID]
         # 칸 기하는 기기 형질이다 — 한 기기의 칸 비례가 장마다 흔들리면 안 된다.
         # 칸 비례(칸 폭 / 숫자 높이)는 기기 형질이다. 전역 범위에서만 뽑으면
@@ -3330,18 +3334,28 @@ def _render_once(value, rng, profile, pid, inverted, scene="panel", trait=None,
     #    수학적으로 같은 변환의 점 전용 경로(perspectiveTransform·transform)로
     #    돌린다 — 이미지 워프 함수에 점을 넣는 것은 값/좌표 혼동이다.
     scene_kind = "panel"
-    if scene not in ("panel", "device", "mixed"):
+    if scene not in ("panel", "device", "mixed", "photo_device", "profile_device"):
         raise ValueError(f"unknown scene: {scene}")
+    photo_meta = None
     # Independent RNG: adding a body must not change the next sample's LCD,
     # camera draws, or background draws. All geometry is shifted together here.
     _srng = random.Random(_oseed ^ 0x6A09E667)
     # 2026-09-28 device 비중 0.7 -> 0.5 — mixed 의 70% 가 전체기기 장면이라
     # TF 에서 밴드면적 30%+(클로즈업)가 1.9% 뿐었고 2317(LCD 만 확대) 형을
     # 못 배웠다. panel(LCD 크롭) 비중을 늘려 스케일 상위를 보강한다.
-    if scene == "device" or (scene == "mixed" and _srng.random() < .5):
-        from device_scene import compose
-        img, body_mask, glyph_plane, (ox, oy) = compose(
-            img, body_mask, glyph_plane, _srng, body_col, bg_col)
+    if scene in ("device", "photo_device", "profile_device") or (scene == "mixed" and _srng.random() < .5):
+        if scene == "profile_device":
+            from profile_meter_scene import compose_profile_meter
+            img, body_mask, glyph_plane, (ox, oy), photo_meta = compose_profile_meter(
+                img, glyph_plane, (px0, py0, px1, py1), _srng, pid)
+        elif scene == "photo_device":
+            from photo_meter_scene import compose_photo_meter
+            img, body_mask, glyph_plane, (ox, oy), photo_meta = compose_photo_meter(
+                img, body_mask, glyph_plane, (px0, py0, px1, py1), _srng, body_col)
+        else:
+            from device_scene import compose
+            img, body_mask, glyph_plane, (ox, oy) = compose(
+                img, body_mask, glyph_plane, _srng, body_col, bg_col)
         if stroke_plane is not None:
             # compose 는 glyph_plane 을 새 캔버스 (ox,oy) 에 붙인다 —
             # stroke_plane 도 같은 오프셋·새 캔버스로 옮긴다(2026-11-23 QA).
@@ -3627,7 +3641,12 @@ def _render_once(value, rng, profile, pid, inverted, scene="panel", trait=None,
     # 깔린다. 음성(기기 없음) 프레임 = base(배경+방해물) 그 자체. 양성·음성이
     # 같은 워프·같은 배경·같은 방해물을 공유한다(설계 §1 표 3·4행).
     neg_frame = None
-    if PROCEDURAL_BG or DISTRACT_LAYER:
+    if photo_meta is not None:
+        from photo_meter_scene import composite_scene
+        premultiplied = pre.astype(np.float32) * (body_mask.astype(np.float32) / 255)
+        foreground = _warp_img(premultiplied, cv2.INTER_LINEAR, Mk, Mr, border=0)
+        img, neg_frame, photo_meta = composite_scene(foreground, cover, _brng, photo_meta)
+    elif PROCEDURAL_BG or DISTRACT_LAYER:
         # 위 커버리지를 쓴다. 경계의 반투명(안티앨리어싱)
         # 은 그대로 살려 합성한다 — 기기만 선명하고 배경만 흐린 합성 경계
         # 지름길을 만들지 않기 위해서다(SPEC §9.7.2).
@@ -3732,7 +3751,8 @@ def _render_once(value, rng, profile, pid, inverted, scene="panel", trait=None,
                 # glyph_mask=워프 후 숫자 글리프 평면(꺼짐 변형의 지움 마스크),
                 # distractor_family=이 장면의 방해물 계열.
                 neg_frame=neg_frame, glyph_mask=glyph_warped,
-                distractor_family=(DISTRACT_FAMILY if DISTRACT_LAYER else None),
+                distractor_family=(photo_meta["prop"] if photo_meta is not None
+                                   else DISTRACT_FAMILY if DISTRACT_LAYER else None),
                 # 기기 커버리지(워프 후). 자가검사가 '기기 내부가 두
                 # 코퍼스에서 같은가'를 이걸로 본다. 매니페스트에는 안 적는다.
                 cover=cover,
@@ -3765,6 +3785,7 @@ def _render_once(value, rng, profile, pid, inverted, scene="panel", trait=None,
                 dropped=dropped, wh=W / H, W=W, H=H,
                 c_deg=c_deg,
                 profile=pid, inverted=bool(inverted), scene=scene_kind,
+                **({"photo_scene": photo_meta} if photo_meta is not None else {}),
                 glyph_plane_check=round(gpc, 4),
                 glyph_warped=glyph_warped,
                 **({"stroke_plane": stroke_warped, "stroke_registry": stroke_reg}
@@ -4163,6 +4184,8 @@ def _write_diagnostic(out, name, sample, seed, applied_degrade=None):
             camera_requested=sample["camera_diagnostic"])
         if sample.get("code_context", {}).get("drawn"):
             rec["code_context"] = sample["code_context"]
+        if "photo_scene" in sample:
+            rec["photo_scene"] = sample["photo_scene"]
     with (out / "diagnostics.jsonl").open("a", encoding="utf-8") as f:
         f.write(json.dumps(rec, ensure_ascii=False, allow_nan=False) + "\n")
 
@@ -4359,7 +4382,7 @@ def generate_scene_groups(count, seed0, out_dir, scene="device",
                           families=DISTRACTOR_FAMILIES, plain_p=0.10,
                           degrade_spec=None, sheet_n=8, roll_max=None,
                           lowc_grain=False, wrinkle_glare_p=0.0, code_p=0.0,
-                          far_p=0.0, zoom_min=None, target_mode="legacy"):
+                          far_p=0.0, zoom_min=None, target_mode="legacy", device_profile=None):
     """거절 학습용 장면 그룹 굽기(2026-11-15) — 설계 §1 표 3행.
 
     장면 그룹 하나 = 배경·방해물 배치·촬영 계획을 **한 번** 뽑아 세 변형이
@@ -4373,6 +4396,14 @@ def generate_scene_groups(count, seed0, out_dir, scene="device",
     스키마 그대로, 음성은 label=null·box=null(설계 §1 표 5행).
     """
     out = Path(out_dir)
+    profile_ids = ()
+    if scene == "profile_device":
+        from profile_meter_scene import CASINGS, lcd_profile
+        if device_profile is not None:
+            lcd_profile(device_profile)
+        profile_ids = (device_profile,) if device_profile is not None else tuple(CASINGS)
+    elif device_profile is not None:
+        raise ValueError("device_profile requires profile_device scenes")
     if target_mode not in ("legacy", "experimental_v2"):
         raise ValueError(f"unknown target_mode: {target_mode}")
     if out.exists() and any(out.iterdir()):
@@ -4402,18 +4433,20 @@ def generate_scene_groups(count, seed0, out_dir, scene="device",
             gid = f"sg_{seed0}_{i}"
             fam = None if grng.random() < plain_p else grng.choice(families)
             seed_i = f"{seed0}:g{i}"
+            scene_profile = ({"id": random.Random(f"{seed_i}:device").choice(profile_ids)}
+                             if profile_ids else None)
             rng_i = random.Random(seed_i)
             PROCEDURAL_BG = True        # 음성 프레임은 배경이 곧 장면이다
             DISTRACT_LAYER = True
             DISTRACT_FAMILY = fam
-            s = render_panel(sample_value(rng_i), rng_i, scene=scene,
+            s = render_panel(sample_value(rng_i), rng_i, scene=scene, profile=scene_profile,
                              render_options=paired_options)
             # 꺼짐 변형 — 같은 시드로 **다시 렌더**하되 숫자 글리프만 건너뛴다
             # (리뷰 상-1: 완성본 지우기가 아니라 '그리기 전에 건너뛰기').
             # 값 추출과 렌더가 같은 스트림을 순서대로 소비한다 — 정상 변형과
             # 난수 흐름이 완전히 같아 몸체·보조 표기·반사·그림자가 동일하다.
             rng_o = random.Random(seed_i)
-            s_off = render_panel(sample_value(rng_o), rng_o, scene=scene,
+            s_off = render_panel(sample_value(rng_o), rng_o, scene=scene, profile=scene_profile,
                                  skip_digits=True, render_options=paired_options)
             variants = [("pos", s["panel"]), ("off", s_off["panel"])]
             variant_samples = {"pos": s, "off": s_off}
@@ -4430,7 +4463,7 @@ def generate_scene_groups(count, seed0, out_dir, scene="device",
                 else:
                     _cr = random.Random(f"{seed_i}:code")
                     code_val = _cr.randint(601, 999) if _cr.random() < 0.7 else _cr.randint(1, 9)
-                s_code = render_panel(code_val, rng_c, scene=scene,
+                s_code = render_panel(code_val, rng_c, scene=scene, profile=scene_profile,
                                       screen_mode="code", render_options=paired_options)
                 if target_mode == "experimental_v2":
                     assert s_code["panel"].shape == s["panel"].shape
@@ -4452,13 +4485,13 @@ def generate_scene_groups(count, seed0, out_dir, scene="device",
                 if target_mode == "experimental_v2":
                     far_options = {**paired_options, "zoom_range": (0.20, 0.35),
                                    "allow_clip_shot": False, "min_band_frac": 0.0}
-                    s_far = render_panel(sample_value(rng_f), rng_f, scene=scene,
+                    s_far = render_panel(sample_value(rng_f), rng_f, scene=scene, profile=scene_profile,
                                          render_options=far_options)
                 else:
                     _saved_zoom = CAM_ZOOM_RANGE
                     try:
                         CAM_ZOOM_RANGE = (0.20, 0.35)
-                        s_far = render_panel(sample_value(rng_f), rng_f, scene=scene)
+                        s_far = render_panel(sample_value(rng_f), rng_f, scene=scene, profile=scene_profile)
                     finally:
                         CAM_ZOOM_RANGE = _saved_zoom
                 variants.append(("far", s_far["panel"]))
@@ -4510,6 +4543,9 @@ def generate_scene_groups(count, seed0, out_dir, scene="device",
                 density=s["density"], glare_cover=s.get("glare_cover", 0.0),
                 margin=s["margin"], bezel=s["bezel"],
                 dropped=s["dropped"], band_clip=s.get("band_clip", 0))
+            if "photo_scene" in s:
+                rec_pos["photo_scene"] = s["photo_scene"]
+                rec_pos["distractor_family"] = s["photo_scene"]["prop"]
             mf.write(json.dumps(rec_pos, ensure_ascii=False) + "\n")
             n_pos += 1
             for kind, reason in (("neg", "no_device"), ("off", "off_lcd"),
@@ -4519,7 +4555,7 @@ def generate_scene_groups(count, seed0, out_dir, scene="device",
                     continue
                 mf.write(json.dumps(dict(
                     id=f"{gid}_{kind}", scene_group_id=gid, scene_kind="negative",
-                    has_band=0, distractor_family=fam, seed=seed_i,
+                    has_band=0, distractor_family=rec_pos["distractor_family"], seed=seed_i,
                     neg_reason=reason,
                     w=int(next(im for k, im in variants if k == kind).shape[1]),
                     h=int(next(im for k, im in variants if k == kind).shape[0]),
@@ -4538,9 +4574,10 @@ def generate_scene_groups(count, seed0, out_dir, scene="device",
     mf.close()
     if sheet_n:
         _scene_group_sheet(out, sheet_n)
+    scene_description = (f"{scene} · 절차적 표면과 주변 물건" if scene in ("photo_device", "profile_device")
+                         else f"계열 {families} · 단색대조 {plain_p:.0%}")
     print(f"[scene-groups] {count}그룹 -> 양성 {n_pos} · 기기없음 {n_neg} · "
-          f"꺼짐 {n_off} · 겹침 {viol_total} · 계열 {families} · "
-          f"단색대조 {plain_p:.0%}")
+          f"꺼짐 {n_off} · 겹침 {viol_total} · {scene_description}")
     return n_pos + n_neg + n_off
 
 
