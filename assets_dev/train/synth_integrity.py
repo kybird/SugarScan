@@ -19,6 +19,71 @@ def _finite_box(box):
             and box[2] > box[0] and box[3] > box[1])
 
 
+def _glass_quad_bbox(gq):
+    """manifest glass_quad(4점) → 축정렬 bbox. 형식이 틀리면 None.
+
+    좌표계는 매니페스트 frames 필드가 명기한다(224차 — canvas_post_camera,
+    프레임 크기는 그 행의 w×h)."""
+    if not isinstance(gq, list) or len(gq) != 4:
+        return None
+    if any(not isinstance(p, (list, tuple)) or len(p) != 2
+           or any(not isinstance(v, (int, float)) or isinstance(v, bool)
+                  or not math.isfinite(v) for v in p)
+           for p in gq):
+        return None
+    xs = [float(p[0]) for p in gq]
+    ys = [float(p[1]) for p in gq]
+    return [min(xs), min(ys), max(xs), max(ys)]
+
+
+def _clip_poly_halfplane(poly, is_inside, intersect):
+    """다각형을 반평면 하나로 절단한다(Sutherland–Hodgman 한 변)."""
+    out = []
+    n = len(poly)
+    for i in range(n):
+        cur, nxt = poly[i], poly[(i + 1) % n]
+        cin, nin = is_inside(cur), is_inside(nxt)
+        if cin:
+            out.append(cur)
+            if not nin:
+                out.append(intersect(cur, nxt))
+        elif nin:
+            out.append(intersect(cur, nxt))
+    return out
+
+
+def _glass_quad_visible_bbox(gq, w, h):
+    """glass_quad 를 캔버스 [0, w-1] × [0, h-1] 로 실절단한 다각형의
+    축정렬 외접상자 — 형식이 틀리거나 완전 이탈이면 None.
+
+    COCO lcd_screen 주석의 절단 관례(build_synth_coco.quad_to_lcd_bbox,
+    225차 교정)와 같다: ~~원 외접상자의 캔버스 절단~~ 은 기울어진 쿼드의
+    비스듬한 이탈에서 과포함을 낸다(224차 검수 A — 최대 +5.77px). 생성기
+    기하 함수를 import 하지 않는 이 모듈의 독립 구현이다."""
+    ref = _glass_quad_bbox(gq)
+    if ref is None:
+        return None
+    poly = [(float(p[0]), float(p[1])) for p in gq]
+    lo_x, lo_y, hi_x, hi_y = 0.0, 0.0, float(w) - 1.0, float(h) - 1.0
+    poly = _clip_poly_halfplane(
+        poly, lambda p: p[0] <= hi_x,
+        lambda a, b: (hi_x, a[1] + (b[1] - a[1]) * (hi_x - a[0]) / (b[0] - a[0])))
+    poly = _clip_poly_halfplane(
+        poly, lambda p: p[0] >= lo_x,
+        lambda a, b: (lo_x, a[1] + (b[1] - a[1]) * (lo_x - a[0]) / (b[0] - a[0])))
+    poly = _clip_poly_halfplane(
+        poly, lambda p: p[1] <= hi_y,
+        lambda a, b: (a[0] + (b[0] - a[0]) * (hi_y - a[1]) / (b[1] - a[1]), hi_y))
+    poly = _clip_poly_halfplane(
+        poly, lambda p: p[1] >= lo_y,
+        lambda a, b: (a[0] + (b[0] - a[0]) * (lo_y - a[1]) / (b[1] - a[1]), lo_y))
+    if len(poly) < 3:
+        return None
+    xs = [p[0] for p in poly]
+    ys = [p[1] for p in poly]
+    return [min(xs), min(ys), max(xs), max(ys)]
+
+
 def _numeric(label):
     return isinstance(label, str) and bool(label) and label.isascii() and label.isdigit()
 
@@ -117,6 +182,23 @@ def validate_rows(rows):
             errors.append(f"{rid}: invalid/nonfinite digit_box")
         elif db is not None and dims_ok and (db[0] < 0 or db[1] < 0 or db[2] > row["w"]-1 or db[3] > row["h"]-1):
             warnings.append(f"{rid}: digit field outside final image; readability not certified")
+        if "lcd_present" in row or "display_state" in row:
+            reason = row.get("neg_reason")
+            expected = {None: "glucose", "off_lcd": "blank", "no_device": "absent",
+                        "code_screen": "code", "too_far": "glucose"}.get(reason)
+            present = row.get("lcd_present")
+            if (type(present) is not bool or expected is None or row.get("display_state") != expected
+                    or present != (expected != "absent")):
+                errors.append(f"{rid}: LCD presence and display state conflict")
+            quad = row.get("glass_quad")
+            if present and dims_ok:
+                frames = row.get("frames")
+                if (not isinstance(frames, dict)
+                        or frames.get("glass_quad") != "canvas_post_camera"
+                        or _glass_quad_visible_bbox(quad, row["w"], row["h"]) is None):
+                    errors.append(f"{rid}: LCD present without visible camera-space glass_quad")
+            elif present is False and quad is not None:
+                errors.append(f"{rid}: absent LCD has a glass_quad")
         if row.get("scene_group_id"):
             groups[row["scene_group_id"]][rid.rsplit("_", 1)[-1]] += 1
         _target_checks(row, errors)
@@ -209,9 +291,15 @@ def validate_corpus(directory, image_limit=None):
         coco = json.loads(ann_path.read_text(encoding="utf-8-sig"))
         images, anns = coco.get("images", []), coco.get("annotations", [])
         cats = coco.get("categories", [])
-        if len(cats) != 1:
-            errors.append("COCO must declare exactly one category")
-        category = cats[0].get("id") if len(cats) == 1 else None
+        # 224차: 밴드 1카테고리(구 코퍼스) 또는 밴드+lcd_screen 2카테고리
+        # (신설계 공급 코퍼스)만 허용한다. 구 코퍼스의 판정은 한 글자도
+        # 바뀌지 않는다 — 2카테고리 규칙은 선언됐을 때만 더해진다.
+        if len(cats) not in (1, 2):
+            errors.append("COCO must declare one band category "
+                          "(optionally + lcd_screen)")
+        category = cats[0].get("id") if cats else None
+        lcd_category = cats[1].get("id") if len(cats) == 2 else None
+        known_categories = {c.get("id") for c in cats}
         if len({im.get("id") for im in images}) != len(images):
             errors.append("duplicate COCO image id")
         if len({im.get("file_name") for im in images}) != len(images):
@@ -235,8 +323,14 @@ def validate_corpus(directory, image_limit=None):
                 errors.append(f"{fname}: COCO/manifest dimensions differ")
             positive = row.get("detector_target") == "positive" if row.get("target_schema_version") == 2 else row.get("has_band", 1) == 1
             items = by[im.get("id")]
-            if len(items) != int(positive):
-                errors.append(f"{fname}: wrong annotation count for detector target")
+            if lcd_category is None:
+                if len(items) != int(positive) or "lcd_present" in row:
+                    errors.append(f"{fname}: wrong annotation count for detector target")
+            else:
+                band_n = sum(1 for a in items if a.get("category_id") == category)
+                lcd_n = sum(1 for a in items if a.get("category_id") == lcd_category)
+                if band_n != int(positive) or lcd_n != int(bool(row.get("lcd_present", positive))):
+                    errors.append(f"{fname}: wrong annotation count for detector target")
             for ann in items:
                 b = ann.get("bbox")
                 finite = isinstance(b, list) and len(b) == 4 and all(isinstance(v, (int, float)) and math.isfinite(v) for v in b)
@@ -245,10 +339,23 @@ def validate_corpus(directory, image_limit=None):
                     continue
                 if b[0] < 0 or b[1] < 0 or b[0]+b[2] > row["w"]+.01 or b[1]+b[3] > row["h"]+.01:
                     errors.append(f"{fname}: COCO bbox outside image")
-                box = row.get("box")
-                if _finite_box(box) and any(abs(x-y) > .021 for x, y in zip((b[0], b[1], b[0]+b[2], b[1]+b[3]), box)):
-                    errors.append(f"{fname}: COCO bbox differs from manifest box")
-                if ann.get("category_id") != category:
+                is_lcd = lcd_category is not None and ann.get("category_id") == lcd_category
+                if is_lcd:
+                    # COCO 쪽 절단 관례(build_synth_coco.quad_to_lcd_bbox,
+                    # 225차 교정)와 같다 — 캔버스로 실절단(Sutherland–Hodgman)
+                    # 한 다각형의 외접상자. 완전 이탈(ref None)은 오류로 센다.
+                    ref = _glass_quad_visible_bbox(row.get("lcd_quad", row.get("glass_quad")),
+                                                   row["w"], row["h"])
+                    if ref is None:
+                        errors.append(f"{fname}: lcd annotation lacks manifest "
+                                      f"glass_quad (or fully off-canvas)")
+                    elif any(abs(x-y) > .021 for x, y in zip((b[0], b[1], b[0]+b[2], b[1]+b[3]), ref)):
+                        errors.append(f"{fname}: COCO lcd bbox differs from manifest glass_quad")
+                else:
+                    box = row.get("box")
+                    if _finite_box(box) and any(abs(x-y) > .021 for x, y in zip((b[0], b[1], b[0]+b[2], b[1]+b[3]), box)):
+                        errors.append(f"{fname}: COCO bbox differs from manifest box")
+                if ann.get("category_id") not in known_categories:
                     errors.append(f"{fname}: unknown annotation category")
                 area = ann.get("area")
                 if not isinstance(area, (int, float)) or not math.isfinite(area) or abs(area-b[2]*b[3]) > .02:

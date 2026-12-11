@@ -72,6 +72,41 @@ class SafeBuildTest(unittest.TestCase):
         self.assertEqual(len(backups), 1)
         self.assertEqual(backups[0].read_text(), "original")
 
+    def test_lcd_photo_keeps_the_blank_screen_as_an_lcd_target(self):
+        coco = build_scene_group_set("LCD", 6, 70931, self.root, scene="lcd_photo",
+                                     device_profile="onetouch_ultramini", plain_p=0,
+                                     code_p=1, far_p=1)
+        manifest = self.root / "LCD" / "manifest.jsonl"
+        records = map(json.loads, manifest.read_text(encoding="utf-8").splitlines())
+        rows = {row["id"]: row for row in records}
+        images = {image["id"]: image["file_name"][:-4] for image in coco["images"]}
+        labels = {row_id: {} for row_id in rows}
+        for annotation in coco["annotations"]:
+            labels[images[annotation["image_id"]]][annotation["category_id"]] = annotation["bbox"]
+
+        self.assertEqual(len(rows), 30)
+        self.assertEqual([category["name"] for category in coco["categories"]], ["band", "lcd_screen"])
+        for row_id, row in rows.items():
+            self.assertIn((row["w"], row["h"]), ((672, 896), (896, 672)))
+            if row_id.endswith("_off"):
+                normal_id = row_id[:-4] + "_pos"
+                self.assertEqual(row["display_state"], "blank")
+                self.assertIsNone(row["label"])
+                self.assertEqual(row["glass_quad"], rows[normal_id]["glass_quad"])
+                self.assertEqual(labels[row_id], {2: labels[normal_id][2]})
+            elif row_id.endswith("_neg"):
+                self.assertEqual(row["display_state"], "absent")
+                self.assertFalse(row["lcd_present"])
+                self.assertEqual(labels[row_id], {})
+            elif row_id.endswith(("_code", "_far")):
+                self.assertEqual(row["display_state"], "code" if row_id.endswith("_code") else "glucose")
+                self.assertIsNone(row["label"])
+                self.assertEqual(set(labels[row_id]), {2})
+            else:
+                self.assertTrue(row["lcd_present"])
+                self.assertEqual(row["profile"], "onetouch_ultramini")
+                self.assertEqual(set(labels[row_id]), {1, 2})
+
     def test_failed_publication_restores_previous_directory(self):
         final = self.root / "P"
         final.mkdir()

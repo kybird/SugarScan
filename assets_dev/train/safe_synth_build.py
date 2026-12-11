@@ -267,6 +267,11 @@ def build_scene(name, count, seed, out_root, options, jobs=1, shard_size=200,
                          "seed": seed, "count": len(rows), "scene_groups": count},
                 "licenses": [], "categories": [{"id": 1, "name": "band", "supercategory": "display"}],
                 "images": [], "annotations": []}
+        lcd_photos = options.get("scene") == "lcd_photo"
+        if lcd_photos:
+            from build_synth_coco import LCD_CATEGORY, quad_to_lcd_bbox
+
+            coco["categories"].append(LCD_CATEGORY)
         for i, r in enumerate(rows):
             coco["images"].append({"id": i, "file_name": r["id"]+".png", "width": r["w"], "height": r["h"]})
             positive = r.get("detector_target") == "positive" if r.get("target_schema_version") == 2 else bool(r.get("has_band"))
@@ -276,6 +281,12 @@ def build_scene(name, count, seed, out_root, options, jobs=1, shard_size=200,
                 coco["annotations"].append({"id": len(coco["annotations"]), "image_id": i,
                                             "category_id": 1, "bbox": b, "area": round(b[2]*b[3], 2),
                                             "iscrowd": 0, "segmentation": []})
+            if lcd_photos and r["lcd_present"]:
+                bbox = quad_to_lcd_bbox(r["lcd_quad"], r["w"], r["h"], r["id"])
+                coco["annotations"].append({"id": len(coco["annotations"]), "image_id": i,
+                                            "category_id": LCD_CATEGORY["id"], "bbox": bbox,
+                                            "area": round(bbox[2]*bbox[3], 2), "iscrowd": 0,
+                                            "segmentation": []})
         atomic_json(payload / "annotations/instances_train2017.json", coco)
         report = validate_corpus(payload)
         if not report["pass"]:

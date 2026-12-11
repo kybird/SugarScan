@@ -197,13 +197,42 @@ SETS = {
     # 차단 — 2319·2414 미세상자 오탐의 원인) ②mixed device 비중 0.7->0.5
     # (클로즈업 면적 상위 보강 — 2317 미검출 대책). 시드 신규.
     "TG": (30000, 20261102, 0.50, "procedural", "mixed"),
+
+    # ── LCD 전체 검출 공급 코퍼스(224차, 카드 "LCD 전체 박스 정답을 합성
+    # 파이프라인에 공급한다") ────────────────────────────────────────────
+    # lcd_screen 제2카테고리가 매겨진 첫 굽기. TE/TG 세대 스펙(줌 하한
+    # 기본 · procedural 배경 · mixed 장면)을 500장 프로브로 — 본 굽기의
+    # 목적은 학습이 아니라 공급 경로 전체(매니페스트 frames 필드 → COCO
+    # 2카테고리 → 자가검사·소비자)를 실제 굽기로 증명하는 것이다. 본 학습
+    # 코퍼스의 규모·축은 다음 카드(검출기 학습)가 정한다. 시드는 기존
+    # 전 세트와 겹치지 않는다(SETS·seeds.json 전수 대조).
+    "L224": (500, 20261211, 0.50, "procedural", "mixed"),
+
+    # ── LCD 전체 검출기 본학습 코퍼스(225차, 본 카드) ────────────────────
+    # L224(500장)는 공급 경로 프로브일 뿐 학습 입력이 아니다(224차 검수
+    # 판정 ②) — 본 카드는 자기 예산으로 새로 굽는다. 스펙은 TE/TG/L224 세대와
+    # 같다(줌 하한 기본 · procedural 배경 · mixed 장면 · 가로 50:50).
+    # 시드는 SETS 전 세트와 겹치지 않는다(20261212~20261215 — 전수 대조 완료).
+    #   T225 — 검출기 학습 양성 8,000장.
+    #   V225 — 합성 홀드아웃 양성 3,200장(시드 분리 SPEC §9.4). 프로파일별
+    #          최저 containment 게이트의 분모. 1,600장 초판에서 세로 4종이
+    #          44~47장으로 <50 을 깼으므로(표본 부족 — 게이트 판정 신뢰 문제,
+    #          학습 시작 전 표본 강화는 완화가 아니다) 3,200장으로 늘린다.
+    "T225": (8000, 20261212, 0.50, "procedural", "mixed"),
+    "V225": (3200, 20261213, 0.50, "procedural", "mixed"),
 }
 
 # 계획 우선(재개 가능) 모드로 굽는 세트 — 나머지는 레거시 순차 스트림
 # 재현("같은 시드=같은 코퍼스" 계약 유지).
-PLAN_SETS = {"GEN1", "GEN1P", "GEN2", "GEN2P"}
+PLAN_SETS = {"GEN1", "GEN1P", "GEN2", "GEN2P", "L224", "T225", "V225"}
 
 CATEGORY = {"id": 1, "name": "glucose_band", "supercategory": "none"}
+# LCD 전체 박스(224차, 검토자 판정 지시 2026-12-11) — glucose_band 에 이어
+# lcd_screen 제2카테고리. 좌표 원료는 매니페스트 glass_quad(워프 후 캔버스
+# 픽셀 — synth_panel.py 의 frames 필드가 좌표계를 명기한다)의 축정렬 외접
+# 상자다. 기존 밴드 정답(id 1)과 같은 행에 공존 — 스키마 교체가 아니라 추가다.
+LCD_CATEGORY = {"id": 2, "name": "lcd_screen", "supercategory": "none"}
+CATEGORIES = [CATEGORY, LCD_CATEGORY]
 
 MIN_SIDE = 8            # 이보다 작은 상자는 학습에 쓸 수 없다 — 하드 실패시킨다
 
@@ -219,6 +248,78 @@ def box_to_bbox(box, w, h):
     x1 = float(np.clip(box[2], 0, w - 1))
     y1 = float(np.clip(box[3], 0, h - 1))
     return [round(x0, 2), round(y0, 2), round(x1 - x0, 2), round(y1 - y0, 2)]
+
+
+def _clip_poly_halfplane(poly, is_inside, intersect):
+    """다각형을 반평면 하나로 절단한다(Sutherland–Hodgman 한 변)."""
+    out = []
+    n = len(poly)
+    for i in range(n):
+        cur, nxt = poly[i], poly[(i + 1) % n]
+        cin, nin = is_inside(cur), is_inside(nxt)
+        if cin:
+            out.append(cur)
+            if not nin:
+                out.append(intersect(cur, nxt))
+        elif nin:
+            out.append(intersect(cur, nxt))
+    return out
+
+
+def _clip_quad_to_canvas(quad, w, h):
+    """볼록 쿼드(워프 결과는 볼록 유지)를 캔버스로 실절단한다.
+
+    절단 경계는 [0, w-1] × [0, h-1] — 밴드 box_to_bbox 의 np.clip(…, 0, w-1)
+    클립 관례와 같다. 반환은 절단 다각형의 꼭짓점 목록(3~8개)."""
+    poly = [(float(p[0]), float(p[1])) for p in quad]
+    lo_x, lo_y, hi_x, hi_y = 0.0, 0.0, float(w) - 1.0, float(h) - 1.0
+    poly = _clip_poly_halfplane(
+        poly, lambda p: p[0] <= hi_x,
+        lambda a, b: (hi_x, a[1] + (b[1] - a[1]) * (hi_x - a[0]) / (b[0] - a[0])))
+    poly = _clip_poly_halfplane(
+        poly, lambda p: p[0] >= lo_x,
+        lambda a, b: (lo_x, a[1] + (b[1] - a[1]) * (lo_x - a[0]) / (b[0] - a[0])))
+    poly = _clip_poly_halfplane(
+        poly, lambda p: p[1] <= hi_y,
+        lambda a, b: (a[0] + (b[0] - a[0]) * (hi_y - a[1]) / (b[1] - a[1]), hi_y))
+    poly = _clip_poly_halfplane(
+        poly, lambda p: p[1] >= lo_y,
+        lambda a, b: (a[0] + (b[0] - a[0]) * (lo_y - a[1]) / (b[1] - a[1]), lo_y))
+    return poly
+
+
+def quad_to_lcd_bbox(quad, w, h, rid):
+    """매니페스트 glass_quad(4점, 워프 후 캔버스) → lcd_screen COCO bbox.
+
+    워프 이탈 처리(224차 스모크에서 실측된 정상 사례 — 혼합 장면의 접사
+    구도에서 유리가 캔버스를 넘는다): 쿼드를 캔버스로 **실절단**
+    (Sutherland–Hodgman — 네 변을 반평면으로 차례 절단한 다각형)하고
+    그 **절단 다각형의 축정렬 외접상자**를 정답으로 낸다.
+    ~~절단 다각형의 외접상자 = 원 외접상자의 캔버스 절단~~ 은 틀렸다
+    (225차 교정, 224차 검수 A 근거): 기울어진 쿼드가 비스듬히 이탈하면
+    원 외접상자의 절단은 캔버스에 존재하지 않는 부분을 함께 담는다 —
+    실측 3/12 이탈행에서 최대 +5.77px 과포함이고 이탈이 커질수록 커진다.
+    매니페스트 glass_quad 는 전체 좌표를 그대로 두므로 정보는 유실되지
+    않고, 이탈 장수는 자가검사가 전수 계수해 보고한다(무음화 아님)."""
+    q = np.asarray(quad, np.float64)
+    if q.shape != (4, 2):
+        raise AssertionError(f"{rid}: glass_quad 는 4점이어야 한다: {q.shape}")
+    x0, y0 = float(q[:, 0].min()), float(q[:, 1].min())
+    x1, y1 = float(q[:, 0].max()), float(q[:, 1].max())
+    poly = _clip_quad_to_canvas(q, w, h)
+    if len(poly) < 3:
+        raise AssertionError(f"{rid}: lcd_screen 절단 후 꼭짓점 {len(poly)} — "
+                             f"유리가 캔버스 {w}x{h} 밖 전체 이탈: "
+                             f"x[{x0:.2f},{x1:.2f}] y[{y0:.2f},{y1:.2f}]")
+    xs = [p[0] for p in poly]
+    ys = [p[1] for p in poly]
+    cx0, cy0, cx1, cy1 = min(xs), min(ys), max(xs), max(ys)
+    bw, bh = cx1 - cx0, cy1 - cy0
+    if not (bw > MIN_SIDE and bh > MIN_SIDE):
+        raise AssertionError(f"{rid}: lcd_screen 상자 과소(MIN_SIDE={MIN_SIDE}): "
+                             f"유리 x[{x0:.2f},{x1:.2f}] y[{y0:.2f},{y1:.2f}] "
+                             f"vs 캔버스 {w}x{h} — 가시 부분 {bw:.2f}x{bh:.2f}")
+    return [round(cx0, 2), round(cy0, 2), round(bw, 2), round(bh, 2)]
 
 
 def _build_panel_set_raw(name, count, seed, out_root, wide_share=None, bg="flat",
@@ -320,7 +421,7 @@ def _build_panel_set_raw(name, count, seed, out_root, wide_share=None, bg="flat"
                  "generator": "synth_panel.py via build_synth_coco.py",
                  "set": name, "seed": seed, "count": count},
         "licenses": [],
-        "categories": [CATEGORY],
+        "categories": CATEGORIES,
         "images": [],
         "annotations": [],
     }
@@ -329,11 +430,19 @@ def _build_panel_set_raw(name, count, seed, out_root, wide_share=None, bg="flat"
         assert (set_dir / "train2017" / fname).exists(), fname
         bbox = box_to_bbox(r["box"], r["w"], r["h"])
         assert bbox[2] > MIN_SIDE and bbox[3] > MIN_SIDE, (r["id"], bbox)
+        lcd_bbox = quad_to_lcd_bbox(r["glass_quad"], r["w"], r["h"], r["id"])
         coco["images"].append({"id": i, "file_name": fname,
                                "width": r["w"], "height": r["h"]})
+        # 주석 id 는 이미지 id 와 더 이상 같지 않다(이미지당 2 주석 — 밴드+
+        # LCD). 소비자는 image_id 로 결합해야 한다.
         coco["annotations"].append({
-            "id": i, "image_id": i, "category_id": CATEGORY["id"],
+            "id": 2 * i, "image_id": i, "category_id": CATEGORY["id"],
             "bbox": bbox, "area": round(bbox[2] * bbox[3], 2),
+            "iscrowd": 0, "segmentation": [],
+        })
+        coco["annotations"].append({
+            "id": 2 * i + 1, "image_id": i, "category_id": LCD_CATEGORY["id"],
+            "bbox": lcd_bbox, "area": round(lcd_bbox[2] * lcd_bbox[3], 2),
             "iscrowd": 0, "segmentation": [],
         })
 
@@ -342,8 +451,9 @@ def _build_panel_set_raw(name, count, seed, out_root, wide_share=None, bg="flat"
     ann_path.write_text(json.dumps(coco), encoding="utf-8")
 
     n_img, n_ann = len(coco["images"]), len(coco["annotations"])
-    assert n_img == n_ann, f"{name}: 이미지 {n_img} != 어노테이션 {n_ann}"
-    print(f"[{name}] seed={seed}  이미지 {n_img}장 / 상자 {n_ann}개 -> {ann_path}")
+    assert n_img * 2 == n_ann, f"{name}: 이미지 {n_img} != 어노테이션 {n_ann} (2주석/이미지)"
+    print(f"[{name}] seed={seed}  이미지 {n_img}장 / 상자 {n_ann}개 "
+          f"(glucose_band {n_img} + lcd_screen {n_img}) -> {ann_path}")
     return coco
 
 
@@ -396,7 +506,8 @@ def build_scene_group_set(name, count, seed, out_root, scene="device",
                           roll_max=None, lowc_grain=False, wrinkle_glare_p=0.0,
                           code_p=0.0, far_p=0.0, zoom_min=None, jobs=1,
                           shard_size=200, seed_policy="fixed-shards-v1",
-                          resume=False, plan_only=False, target_mode="legacy", device_profile=None):
+                          resume=False, plan_only=False, target_mode="legacy",
+                          device_profile=None, glass_highlight_p=0.0):
     from safe_synth_build import build_scene
     options = dict(scene=scene, plain_p=plain_p, degrade_spec=degrade_spec,
                    roll_max=roll_max, lowc_grain=lowc_grain,
@@ -404,6 +515,8 @@ def build_scene_group_set(name, count, seed, out_root, scene="device",
                    far_p=far_p, zoom_min=zoom_min, target_mode=target_mode)
     if device_profile is not None:
         options["device_profile"] = device_profile
+    if glass_highlight_p:
+        options["glass_highlight_p"] = glass_highlight_p
     return build_scene(name, count, seed, out_root, options, jobs=jobs,
                        shard_size=shard_size, seed_policy=seed_policy,
                        fresh=fresh, resume=resume, plan_only=plan_only)
@@ -502,16 +615,26 @@ def main():
     ap.add_argument("--seed-policy", choices=("fixed-shards-v1", "legacy-jobs-v0"),
                     default="fixed-shards-v1")
     ap.add_argument("--target-mode", choices=("legacy", "experimental_v2"), default="legacy")
-    ap.add_argument("--scene", choices=("device", "panel", "mixed", "photo_device", "profile_device"), default="device")
+    ap.add_argument("--scene", choices=("device", "panel", "mixed", "photo_device",
+                                        *synth_panel.PROFILED_SCENES), default="device",
+                    help="Scene-group renderer. lcd_photo uses fixed meter casings and phone frames.")
     ap.add_argument("--device-profile",
-                    help="profile_device scene groups only; omit to sample all supported meters")
+                    help="profile_device or lcd_photo scene groups; omit to sample supported meters")
     ap.add_argument("--code-p", type=float, default=None)
     ap.add_argument("--roll-max", type=float, default=None)
     ap.add_argument("--lowc-grain", action="store_true")
     ap.add_argument("--wrinkle-glare-p", type=float, default=None)
+    ap.add_argument("--glass-highlight-p", type=float, default=0.0,
+                    help="Probability of sharp glass reflection in a scene group (0–1).")
     args = ap.parse_args()
-    if args.device_profile and (args.scene != "profile_device" or not args.scene_group):
-        ap.error("--device-profile requires --scene profile_device and --scene-group")
+    if not 0 <= args.glass_highlight_p <= 1:
+        ap.error("--glass-highlight-p must be between 0 and 1")
+    if args.glass_highlight_p and not args.scene_group:
+        ap.error("--glass-highlight-p requires --scene-group")
+    if args.device_profile and (args.scene not in synth_panel.PROFILED_SCENES or not args.scene_group):
+        ap.error("--device-profile requires --scene profile_device or lcd_photo, and --scene-group")
+    if args.scene == "lcd_photo" and not args.scene_group:
+        ap.error("--scene lcd_photo requires --scene-group; --sets use their predefined renderer")
 
     out_root = Path(args.out)
     names = [s.strip() for s in args.sets.split(",") if s.strip()]
@@ -538,7 +661,8 @@ def main():
             far_p=args.far_p, zoom_min=args.zoom_min, jobs=args.jobs,
             shard_size=args.shard_size, seed_policy=args.seed_policy,
             target_mode=args.target_mode, fresh=args.fresh, resume=args.resume,
-            plan_only=args.plan_only, device_profile=args.device_profile)
+            plan_only=args.plan_only, device_profile=args.device_profile,
+            glass_highlight_p=args.glass_highlight_p)
 
     seeds = {}
     for name in names:

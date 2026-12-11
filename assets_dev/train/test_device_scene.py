@@ -56,6 +56,27 @@ class DeviceSceneTest(unittest.TestCase):
             self.assertLessEqual(digit[3], b["H"])
             self.assertEqual(max(b["W"], b["H"]), sp.LONG_SIDE)
 
+    def test_glass_highlight_changes_only_glass_pixels(self):
+        original_rng = random.Random(46)
+        highlight_rng = random.Random(46)
+        original = sp.render_panel(114, original_rng, scene="profile_device")
+        reflected = sp.render_panel(114, highlight_rng, scene="profile_device",
+                                    render_options={"glass_highlight_p": 1.0})
+
+        self.assertEqual(original_rng.getstate(), highlight_rng.getstate())
+        for key in ("quad", "glass_quad", "digit_box", "label", "glyph_warped"):
+            np.testing.assert_array_equal(original[key], reflected[key], err_msg=key)
+
+        y, x = np.where(original["panel"] != reflected["panel"])
+        self.assertGreater(x.size, 0)
+        unit_square = np.float32([[0, 0], [1, 0], [1, 1], [0, 1]])
+        to_glass = cv2.getPerspectiveTransform(original["glass_quad"], unit_square)
+        changed = np.column_stack((x, y)).astype(np.float32)
+        coords = cv2.perspectiveTransform(changed[None], to_glass)
+        self.assertTrue(np.all((coords >= -1e-5) & (coords <= 1 + 1e-5)))
+        self.assertTrue(np.any(reflected["panel"][y, x] > original["panel"][y, x]))
+        self.assertTrue(np.any(reflected["panel"][y, x] < original["panel"][y, x]))
+
     def test_scene_does_not_change_parent_rng_or_value_sequence(self):
         a, b = random.Random(71), random.Random(71)
         for _ in range(5):
@@ -65,6 +86,42 @@ class DeviceSceneTest(unittest.TestCase):
             y = sp.render_panel(vb, b, scene="mixed")
             self.assertEqual(a.getstate(), b.getstate())
             self.assertEqual(x["profile"], y["profile"])
+
+    def test_lcd_photo_grip_and_glass_reflection_preserve_geometry(self):
+        profile = {"id": "performa_silver"}
+        options = {"photo_closeup_p": 1, "photo_grip_p": 0, "photo_reflection_p": 0}
+
+        def render(**effects):
+            return sp.render_panel(117, random.Random(2034), profile=profile, scene="lcd_photo",
+                                   render_options={**options, **effects})
+
+        base = render()
+        held = render(photo_grip_p=1)
+        reflected = render(photo_reflection_p=1)
+        for sample in (held, reflected):
+            np.testing.assert_array_equal(sample["glass_quad"], base["glass_quad"])
+            np.testing.assert_array_equal(sample["digit_box"], base["digit_box"])
+            self.assertEqual(sample["label"], base["label"])
+        self.assertGreater(held["photo_scene"]["grip"]["body_pixels_covered"], 0)
+        self.assertGreater(reflected["photo_scene"]["lcd_reflection_layer"]["changed_pixels"], 0)
+        glass = np.zeros_like(base["panel"])
+        cv2.fillConvexPoly(glass, np.rint(base["glass_quad"]).astype(np.int32), 255)
+        outside = cv2.dilate(glass, np.ones((3, 3), np.uint8)) == 0
+        np.testing.assert_array_equal(reflected["panel"][outside], base["panel"][outside])
+        np.testing.assert_array_equal(reflected["neg_frame"], base["neg_frame"])
+
+    def test_lcd_photo_records_both_oblique_pitch_directions(self):
+        for pitch in (-30, 30):
+            sample = sp.render_panel(
+                117, random.Random(2034), profile={"id": "onetouch_ultramini"},
+                scene="lcd_photo", render_options={"photo_closeup_p": 1, "photo_pitch_deg": pitch},
+            )
+            self.assertEqual(sample["photo_scene"]["pitch_deg"], pitch)
+            glass = sample["glass_quad"]
+            self.assertGreaterEqual(float(glass.min()), 0)
+            self.assertLess(float(glass[:, 0].max()), sample["W"])
+            self.assertLess(float(glass[:, 1].max()), sample["H"])
+            self.assertTrue(sample["photo_scene"]["closeup"])
 
 
 if __name__ == "__main__":

@@ -17,7 +17,7 @@ def _round(canvas, box, radius, value):
     rounded_rect(canvas, tuple(round(v) for v in box), radius, float(value))
 
 
-def _lcd_light(image, glass, rng):
+def _lcd_light(image, glass, rng, *, light=None):
     x0, y0, x1, y1 = map(round, glass)
     height, width = image.shape
     x0, y0 = max(0, x0), max(0, y0)
@@ -28,7 +28,8 @@ def _lcd_light(image, glass, rng):
     lcd = image[y0:y1, x0:x1].astype(np.float32)
     x, y = _grid(*lcd.shape)
     angle = rng.uniform(-math.pi, math.pi)
-    distance = (x - .5) * math.cos(angle) + (y - .5) * math.sin(angle)
+    dx, dy = light if light is not None else (math.cos(angle), math.sin(angle))
+    distance = (x - .5) * dx + (y - .5) * dy
     opacity = rng.uniform(.10, .33)
     reflection = opacity * np.exp(-((distance - rng.uniform(-.28, .28)) / rng.uniform(.26, .57)) ** 2)
     shade = np.clip(.88 + rng.uniform(-.25, .22) * distance, .65, 1.10)
@@ -185,11 +186,29 @@ def _surface(shape, rng, light):
     return np.clip(field, 0, 255).astype(np.float32), material
 
 
-def composite_scene(foreground, cover, rng, meta):
+def composite_scene(foreground, cover, rng, meta, *, texture_rng=None):
     """Composite camera-space surface, props, and contact shadow."""
     height, width = cover.shape
     scale = min(height, width)
     under, material = _surface(cover.shape, rng, meta["light"])
+    if texture_rng is not None:
+        # Break up periodic weave and laminate bands with irregular structure
+        # at two scales. Keep the same surface in the device-free sibling.
+        coarse = texture_rng.normal(0, 1, (11, 15)).astype(np.float32)
+        field = cv2.resize(coarse, (width, height), interpolation=cv2.INTER_CUBIC)
+        grain = texture_rng.normal(0, 1, (86, 113)).astype(np.float32)
+        if material == "laminate":
+            grain = cv2.GaussianBlur(grain, (0, 0), sigmaX=.6, sigmaY=3)
+        fine = cv2.resize(grain, (width, height), interpolation=cv2.INTER_LINEAR)
+        baseline = cv2.GaussianBlur(under, (0, 0), max(2, scale * .028))
+        under = baseline + .28 * (under - baseline) + 1.8 * field + 2.4 * fine
+        if material == "laminate":
+            # A seam belongs to the background plane, not to the meter or its LCD.
+            yy, xx = np.ogrid[:height, :width]
+            seam_center = height * texture_rng.uniform(.12, .88)
+            distance = yy - seam_center - (xx - width / 2) * texture_rng.uniform(-.3, .3)
+            under -= 12 * np.exp(-.5 * (distance / max(.8, scale * .002)) ** 2)
+        under = cv2.GaussianBlur(under, (0, 0), max(.7, scale * .0025))
     dx, dy = meta["light"]
     prop = rng.choice(("none", "paper_edge", "supply_case"))
     if prop != "none":
@@ -254,3 +273,190 @@ def composite_scene(foreground, cover, rng, meta):
     full = foreground + shaded * (1 - alpha)
     scene = np.clip(cv2.GaussianBlur(full, (0, 0), sigma) + noise, 0, 255).astype(np.uint8)
     return scene, neg, {**meta, "surface": material, "prop": prop}
+
+
+def lcd_closeup_matrix(glass, width, height, rng, profile):
+    """Reframe the capture around the glass, allowing the casing to exit the frame."""
+    low, high = (.76, .90) if profile == "onetouch_ultramini" else (.58, .73)
+    left, top = glass.min(axis=0)
+    right, bottom = glass.max(axis=0)
+    span = np.array([right - left, bottom - top], dtype=np.float64)
+    frame = np.array([width - 1, height - 1], dtype=np.float64)
+    if (span <= 0).any():
+        return None
+    zoom = min(rng.uniform(low, high) / float((span / frame).max()),
+               float((frame * .93 / span).min()))
+    if zoom <= 1:
+        return None
+    center = (glass.min(axis=0) + glass.max(axis=0)) / 2
+    margin = (frame - span * zoom) / 2
+    bias = rng.uniform(-.45, .45) if profile == "onetouch_ultramini" else rng.uniform(-.27, .27)
+    shift = frame / 2 + margin * [bias, rng.uniform(-.35, .35)] - center * zoom
+    return np.array([[zoom, 0, shift[0]], [0, zoom, shift[1]], [0, 0, 1]], dtype=np.float64)
+
+
+def add_lcd_photo_reflection(image, glass, rng, profile, *, surroundings=None):
+    """Reflect a broad light source on Performa and a curved edge sheen on UltraMini."""
+    h, w = image.shape
+    x0, y0 = np.maximum(np.floor(glass.min(axis=0)).astype(int), 0)
+    x1, y1 = np.minimum(np.ceil(glass.max(axis=0)).astype(int) + 1, [w, h])
+    if x0 >= x1 or y0 >= y1:
+        return image, None
+    yy, xx = np.mgrid[y0:y1, x0:x1]
+    points = np.stack((xx, yy), axis=-1).reshape(1, -1, 2).astype(np.float32)
+    transform = cv2.getPerspectiveTransform(glass, np.float32([[0, 0], [1, 0], [1, 1], [0, 1]]))
+    u, v = cv2.perspectiveTransform(points, transform).reshape(*xx.shape, 2).transpose(2, 0, 1)
+    inside = (u >= 0) & (u <= 1) & (v >= 0) & (v <= 1)
+    tilt = rng.uniform(-.19, .19)
+    strength = rng.uniform(.10, .30)
+    if profile == "onetouch_ultramini":
+        style = "edge_sheen"
+        edge = v if rng.random() < .5 else 1 - v
+        distance = edge - (.055 + .14 * (u - .5) ** 2) - tilt * (u - .5)
+        envelope = np.exp(-.5 * ((u - rng.uniform(.16, .84)) / .30) ** 2)
+        light = strength * np.exp(-.5 * (distance / rng.uniform(.030, .075)) ** 2) * envelope
+        reflected = np.zeros_like(light)
+    else:
+        side_window = rng.random() < .30
+        style = "side_window" if side_window else "window_band"
+        along, across = (v, u) if side_window else (u, v)
+        center = rng.uniform(.29, .66)
+        distance = across - center - tilt * (along - .5)
+        width = rng.uniform(.073, .145)
+        light = strength * np.exp(-.5 * (distance / width) ** 4)
+        position = rng.uniform(.22, .78)
+        extent = rng.uniform(.18, .38)
+        light *= np.exp(-.5 * ((along - position) / extent) ** 4)
+        if profile in ("accuchek_instant", "performa_nano"):
+            # Preserve the dark field and lit digits seen on these displays.
+            light *= .36
+        reflected = rng.uniform(.08, .29) * np.exp(-.5 * ((distance - .30) / .19) ** 4)
+        reflected *= np.exp(-.5 * ((along - rng.uniform(.24, .76)) / .35) ** 4)
+        # A dim reflected object can interrupt the window across only part of
+        # the glass. Its soft silhouette lowers contrast without painting over
+        # the display with a scene-wide stripe.
+        object_u = rng.uniform(.22, .78)
+        object_v = rng.uniform(.44, .83)
+        oblique = u - object_u + rng.uniform(-.45, .45) * (v - object_v)
+        shape = (oblique / rng.uniform(.14, .30)) ** 2 + ((v - object_v) / .29) ** 2
+        silhouette = np.clip((1.12 - shape) / .46, 0, 1)
+        reflected = np.maximum(reflected, silhouette * rng.uniform(.12, .30))
+        light *= 1 - .38 * silhouette
+    projected = None
+    if surroundings is not None:
+        source_h, source_w = surroundings.shape
+        ratio = float(np.linalg.norm(glass[1] - glass[0])
+                      / max(1, np.linalg.norm(glass[3] - glass[0])))
+        crop_w = rng.uniform(.28, .82) * min(source_w - 1, (source_h - 1) * ratio)
+        crop_h = crop_w / ratio
+        x = rng.uniform(0, source_w - 1 - crop_w)
+        y = rng.uniform(0, source_h - 1 - crop_h)
+        blurred = cv2.GaussianBlur(surroundings, (0, 0), max(1.0, crop_h * rng.uniform(.016, .038)))
+        sample = cv2.remap(blurred, (x + (1 - u) * crop_w).astype(np.float32),
+                           (y + v * crop_h).astype(np.float32), cv2.INTER_LINEAR,
+                           borderMode=cv2.BORDER_REFLECT_101)
+        # Project the scene in linear light, with a spatially varying reflection
+        # strength. Dark structures attenuate the display instead of brightening it.
+        srgb_scene = sample.astype(np.float32) / 255
+        projected = np.where(srgb_scene <= .04045, srgb_scene / 12.92,
+                             ((srgb_scene + .055) / 1.055) ** 2.4)
+        reflected = np.maximum(reflected, .15 * np.exp(-((u - .5) ** 2 + (v - .5) ** 2)))
+        light *= .47
+    active = inside & ((light > .002) | (reflected > .002))
+    if not active.any():
+        return image, None
+    panel = image[y0:y1, x0:x1]
+    srgb = panel[active].astype(np.float32) / 255
+    linear = np.where(srgb <= .04045, srgb / 12.92, ((srgb + .055) / 1.055) ** 2.4)
+    transmitted = linear * (1 - reflected[active])
+    scene_light = 0 if projected is None else projected[active] * reflected[active]
+    linear = np.clip(transmitted + scene_light + light[active], 0, 1)
+    srgb = np.where(linear <= .0031308, linear * 12.92, 1.055 * linear ** (1 / 2.4) - .055)
+    out = image.copy()
+    output_panel = out[y0:y1, x0:x1]
+    output_panel[active] = np.rint(srgb * 255).astype(np.uint8)
+    return out, {"style": style, "projected_surroundings": projected is not None,
+                 "changed_pixels": int(np.count_nonzero(output_panel != panel))}
+
+
+def camera_grip(cover, glass, rng, light, *, wrap_side=False):
+    """Lay a tapered, shaded fingertip over the visible side of the casing."""
+    ys, xs = np.nonzero(cover > 127)
+    if not xs.size:
+        return None
+    h, w = cover.shape
+    top, bottom = int(ys.min()), int(ys.max())
+    left, right = int(xs.min()), int(xs.max())
+    radius = float(np.clip(min(right - left, bottom - top) * .115, 7, 35))
+    y = int(round(top + (bottom - top) * rng.uniform(.49, .76)))
+    row = np.flatnonzero(cover[y] > 127)
+    if not row.size:
+        return None
+    on_left = rng.random() < .5
+    if on_left and row[0] < radius and w - 1 - row[-1] >= radius:
+        on_left = False
+    elif not on_left and w - 1 - row[-1] < radius and row[0] >= radius:
+        on_left = True
+    direction = 1 if on_left else -1
+    edge = float(row[0] if on_left else row[-1])
+    tip = np.array([edge - direction * radius * .34, y], dtype=np.float32)
+    reach = rng.uniform(1.5, 2.6) * radius
+    bend = tip + np.array([-direction * reach, radius * .56])
+    start = bend + np.array([-direction * max(3 * radius, edge if on_left else w - 1 - edge),
+                             radius * rng.uniform(2.5, 5.0)])
+    mask = np.zeros_like(cover)
+    for t in np.linspace(0, 1, 54):
+        point = (1 - t) ** 2 * start + 2 * t * (1 - t) * bend + t ** 2 * tip
+        thickness = radius * (1 + 1.7 * (1 - t) ** 2 - .18 * t ** 4)
+        cv2.circle(mask, tuple(np.rint(point).astype(int)), max(1, round(thickness)), 255, -1, cv2.LINE_AA)
+    if wrap_side:
+        # The palm follows the projected casing edge while the thumb meets it
+        # from below. Keep the palm outside the glass even on a tight crop.
+        center_y = top + .56 * (bottom - top)
+        half_span = max(1, .43 * (bottom - top))
+        inside_edge, outside_edge = [], []
+        glass_edge = float(glass[:, 0].min() if on_left else glass[:, 0].max())
+        for yy in np.linspace(max(top, center_y - half_span),
+                              min(bottom, center_y + half_span), 48):
+            iy = round(yy)
+            pixels = np.flatnonzero(cover[iy] > 127)
+            if not pixels.size:
+                continue
+            side_x = float(pixels[0] if on_left else pixels[-1])
+            taper = math.sqrt(max(0, 1 - ((yy - center_y) / half_span) ** 2))
+            inner = side_x + direction * radius * .28 * taper
+            if glass[:, 1].min() <= yy <= glass[:, 1].max():
+                inner = min(inner, glass_edge - 2) if on_left else max(inner, glass_edge + 2)
+            inside_edge.append((inner, iy))
+            outside_edge.append((inner - direction * radius * 2.4 * taper, iy))
+        if len(inside_edge) >= 3:
+            outline = np.rint(inside_edge + outside_edge[::-1]).astype(np.int32)
+            cv2.fillPoly(mask, [outline], 255, cv2.LINE_AA)
+    opaque = mask > 127
+    if not np.any(opaque & (cover > 127)):
+        return None
+    alpha = cv2.GaussianBlur(mask, (0, 0), .72).astype(np.float32) / 255
+    depth = cv2.distanceTransform(opaque.astype(np.uint8), cv2.DIST_L2, 3)
+    body_tone = rng.uniform(112, 174)
+    skin = body_tone + 26 * np.clip(depth / radius, 0, 1) ** .65
+    skin += np.random.default_rng(rng.getrandbits(64)).normal(0, 1.3, cover.shape).astype(np.float32)
+    # A small directional cast shadow plus a weaker, tight contact shadow.
+    dx, dy = light
+    transform = np.float32([[1, 0, dx * radius * .20], [0, 1, dy * radius * .20]])
+    cast = cv2.warpAffine(alpha, transform, (w, h))
+    shadow = (cv2.GaussianBlur(cast, (0, 0), max(1, radius * .32)) * .10
+              + cv2.GaussianBlur(alpha, (0, 0), max(1, radius * .12)) * .05)
+    if wrap_side:
+        contact = cv2.GaussianBlur(alpha, (0, 0), max(1, radius * .15))
+        shadow += contact * (cover.astype(np.float32) / 255) * .13
+    lcd = np.zeros_like(cover)
+    cv2.fillConvexPoly(lcd, np.rint(glass).astype(np.int32), 1)
+    info = {"side": "left" if on_left else "right", "wrap_side": wrap_side,
+            "body_pixels_covered": int(np.count_nonzero(opaque & (cover > 127))),
+            "glass_pixels_covered": int(np.count_nonzero(opaque & (lcd > 0)))}
+    return alpha, skin, shadow, info
+
+
+def composite_grip(image, grip):
+    alpha, skin, shadow, _ = grip
+    return np.clip(image * (1 - shadow) * (1 - alpha) + skin * alpha, 0, 255).astype(np.uint8)

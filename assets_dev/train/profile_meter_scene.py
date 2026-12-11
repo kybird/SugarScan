@@ -84,6 +84,9 @@ CASINGS = {
     ),  # Datumo 1091/1094/1815. Only the visible display surround is known.
 }
 
+LCD_PHOTO_PROFILES = tuple(pid for pid, casing in CASINGS.items()
+                           if casing.style != "visible_bezel")
+
 _SD_LAYOUT = dict(weight="Regular", ar=(.84,) * 3, bw=(.78,) * 3, bh=(.48,) * 3,
                   cx=(.50,) * 3, cy=(.49,) * 3)
 SD_PROFILE = dict(
@@ -184,7 +187,25 @@ def _shell(image, box, radius, style, tone):
         _round(image, box, radius, tone)
 
 
-def compose_profile_meter(panel, glyph, glass, rng, pid):
+def _camera_frame(panel_shape, body, frame_rng):
+    """Fit the casing into a portrait or landscape phone frame without stretching it."""
+    frame_w, frame_h = frame_rng.choice(((3, 4), (3, 4), (4, 3)))
+    x0, y0, x1, y1 = body
+    panel_h, panel_w = panel_shape
+    left = math.floor(min(0, x0))
+    top = math.floor(min(0, y0))
+    right = math.ceil(max(panel_w, x1))
+    bottom = math.ceil(max(panel_h, y1))
+    content_w, content_h = right - left, bottom - top
+    occupancy = frame_rng.uniform(.60, .86)
+    units = math.ceil(max(content_w / frame_w, content_h / frame_h) / occupancy)
+    w, h = units * frame_w, units * frame_h
+    ox = round((w - content_w) * frame_rng.uniform(.32, .68)) - left
+    oy = round((h - content_h) * frame_rng.uniform(.32, .68)) - top
+    return w, h, ox, oy
+
+
+def compose_profile_meter(panel, glyph, glass, rng, pid, *, frame_rng=None):
     """Place a fixed casing around the LCD and return the original panel offset."""
     spec = CASINGS[pid]
     gx0, gy0, gx1, gy1 = map(round, glass)
@@ -204,6 +225,10 @@ def compose_profile_meter(panel, glyph, glass, rng, pid):
     # The caller also translates whole-panel label and stroke coordinates by this offset.
     ox, oy = max(0, ox), max(0, oy)
     h, w = max(h, oy + panel.shape[0]), max(w, ox + panel.shape[1])
+    if frame_rng is not None:
+        # Leave the legacy draws above in place so the casing and lighting use
+        # the same RNG state in a paired render with a different camera frame.
+        w, h, ox, oy = _camera_frame(panel.shape, (x0, y0, x1, y1), frame_rng)
     x0, x1, y0, y1 = x0 + ox, x1 + ox, y0 + oy, y1 + oy
     scale = min(body_w, body_h)
     rim = max(2, round(scale * .025))
@@ -211,13 +236,24 @@ def compose_profile_meter(panel, glyph, glass, rng, pid):
     mask = np.zeros((h, w), np.uint8)
     plane = np.zeros((h, w), np.float32)
     box = (x0, y0, x1, y1)
-    _shell(mask, box, radius, spec.style, 255)
-    _shell(plane, box, radius, spec.style, spec.edge)
-    _shell(plane, (x0+rim, y0+rim, x1-rim, y1-rim), radius-rim, spec.style, spec.face)
+    performa_keypad = frame_rng is not None and pid == "performa_silver"
+    style = "rounded" if performa_keypad else spec.style
+    _shell(mask, box, radius, style, 255)
+    _shell(plane, box, radius, style, spec.edge)
+    _shell(plane, (x0+rim, y0+rim, x1-rim, y1-rim), radius-rim, style, spec.face)
     angle = rng.uniform(.18, 1.37)
     light = (math.cos(angle), math.sin(angle))
     x, y = _grid(h, w)
-    plane += 27 * (1 - x * light[0] - y * light[1])
+    if frame_rng is None:
+        plane += 27 * (1 - x * light[0] - y * light[1])
+    else:
+        # Shade in casing coordinates, so reframing the phone does not move
+        # the highlight on the meter. The glass and controls are layered later.
+        u = (x * (w - 1) - x0) / body_w - .5
+        v = (y * (h - 1) - y0) / body_h - .5
+        across = u * light[0] + v * light[1]
+        highlight = np.exp(-.5 * ((across + .26) / .19) ** 2)
+        plane += (33 if performa_keypad else 15) * highlight - 20 * across
     if spec.style == "black_face":
         _round(plane, (x0+.07*body_w, y0+.035*body_h, x1-.07*body_w, y1-.10*body_h),
                radius * .80, 24)
@@ -235,7 +271,7 @@ def compose_profile_meter(panel, glyph, glass, rng, pid):
     # The display, the meter case, and button faces are distinct materials.
     display_right = round(x0 + .94 * body_w) if pid == "accuchek_instant" else ix1 + rim
     _round(plane, (ix0-rim, iy0-rim, display_right, iy1+rim), rim * 1.8, 20)
-    lcd, opacity = _lcd_light(panel, glass, rng)
+    lcd, opacity = _lcd_light(panel, glass, rng, light=light if frame_rng is not None else None)
     plane[iy0:iy1, ix0:ix1] = lcd[gy0:gy1, gx0:gx1]
     mask[iy0:iy1, ix0:ix1] = 255
     if pid == "accuchek_instant":
@@ -250,6 +286,20 @@ def compose_profile_meter(panel, glyph, glass, rng, pid):
         for index, name in enumerate(spec.controls):
             _control(plane, (x0 + .88 * body_w, y0 + (.34 + .27 * index) * body_h),
                      (.047 * body_w, .095 * body_h), name, False)
+    elif performa_keypad:
+        # The two arrows sit in one dark recess below the Performa LCD.
+        # The recess remains on the casing and never enters the glass label.
+        kx0, kx1 = x0 + .19 * body_w, x0 + .81 * body_w
+        ky0, ky1 = y0 + .72 * body_h, y0 + .88 * body_h
+        _round(plane, (kx0, ky0, kx1, ky1), scale * .075, 28)
+        _round(plane, (kx0 + rim, ky0 + rim, kx1 - rim, ky1 - rim),
+               scale * .055, 35)
+        mid_x, mid_y = (kx0 + kx1) / 2, (ky0 + ky1) / 2
+        cv2.line(plane, (round(mid_x), round(ky0 + rim)),
+                 (round(mid_x), round(ky1 - rim)), 54, max(1, rim // 3), cv2.LINE_AA)
+        for index, name in enumerate(spec.controls):
+            x = kx0 + (index + .5) * (kx1 - kx0) / len(spec.controls)
+            _symbol(plane, name, x, mid_y, .059 * scale, 168, 1)
     elif spec.controls:
         positions = {1: (.50,), 2: (.34, .66), 3: (.27, .50, .73)}
         for index, name in enumerate(spec.controls):
@@ -273,6 +323,10 @@ def compose_profile_meter(panel, glyph, glass, rng, pid):
     glyph_out[oy:oy+glyph.shape[0], ox:ox+glyph.shape[1]] = glyph
     meta = {"body": pid, "buttons": len(spec.controls), "light": light, "strip_edge": spec.strip_edge,
             "test_strip": strip, "lcd_reflection": round(opacity, 4), "body_profile": pid}
+    if performa_keypad:
+        meta["control_layout"] = "shared_recess"
+    if frame_rng is not None:
+        meta["lcd_border_rect"] = [ix0 - rim, iy0 - rim, ix1 + rim, iy1 + rim]
     if spec.style == "visible_bezel":
         meta["reference_scope"] = "display_and_visible_bezel"
     return np.clip(plane, 0, 255).astype(np.uint8), mask, glyph_out, (ox, oy), meta

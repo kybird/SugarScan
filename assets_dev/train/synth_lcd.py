@@ -457,11 +457,15 @@ def add_band_shadow(img, rng, box, ink=None, gaps=None, cover=None, return_field
     return (out, soft) if return_field else out
 
 
-def add_shadow_streak(img, rng, box, ink=None, return_field=False):
+def add_shadow_streak(img, rng, box, ink=None, return_field=False, apply=True):
     """긴 사각형 그림자 레이어(2026-10-09 사람: "레이어로 긴 사각형을 만들어
     LCD 위에 랜덤으로 투영" — 손가락·이물의 캐스트 그림자). 중심·각도·길이·
     폭·깊이·경계 부드러움을 전부 랜덤으로 뽑아 회전 사각형 마스크를 얹는다.
     극성은 밴드 그림자와 같다 — 잉크 방향(흰 글씨면 흰 그림자).
+
+    apply=False 는 실험 옵션(render_options["lcd_glass_reflect"].legacy_off,
+    157차 2026-12-05)용 — 난수 7개를 **같은 순서로 전부 소비**하고 픽셀은 그대로
+    돌려준다. 기본 True 는 기존 호출과 바이트 동일이다(157차 바이트 앵커 8표본).
     """
     import math
     x0, y0, x1, y1 = box
@@ -474,6 +478,9 @@ def add_shadow_streak(img, rng, box, ink=None, return_field=False):
     cy = rng.uniform(y0 - 0.5 * (y1 - y0), y1 + 0.5 * (y1 - y0))
     k = rng.uniform(0.30, 0.70)                      # 깊이
     t = int(rng.uniform(8, 50))                      # 경계 부드러움
+    if not apply:
+        # 지원 0 짜리 필드를 돌려준다 — 소비 기록은 호출자 플래그가 대신한다.
+        return (img, np.zeros((H, W), np.float32)) if return_field else img
     ca, sa = math.cos(math.radians(ang)), math.sin(math.radians(ang))
     ux, uy = ca * L / 2, sa * L / 2                  # 길이 방향 반
     vx, vy = -sa * wdt / 2, ca * wdt / 2             # 폭 방향 반
@@ -550,6 +557,85 @@ def add_reflection_stripe(img, rng):
     taper = np.clip(1.0 - (np.abs(du) / (ln / 2)) ** 2, 0, 1)  # 길이 방향 테이퍼
     return np.clip(img.astype(np.float32) + add * prof * taper,
                    0, 255).astype(np.uint8)
+
+
+def add_glass_highlight(img, rng, glass_quad, band_quad):
+    """Project a sharp light and reflected object onto the LCD glass.
+
+    Quads are in the final frame, TL/TR/BR/BL. LCD transmission and light
+    reflected by the glass are combined in linear light. The LCD image and its
+    geometry are never warped a second time.
+    """
+    surface = np.float32([[0, 0], [1, 0], [1, 1], [0, 1]])
+    glass = np.asarray(glass_quad, dtype=np.float32)
+    to_surface = cv2.getPerspectiveTransform(glass, surface)
+    band = cv2.perspectiveTransform(np.asarray([band_quad], np.float32), to_surface)[0]
+    row_top, row_bottom = np.clip(
+        [(band[0, 1] + band[1, 1]) / 2, (band[2, 1] + band[3, 1]) / 2], 0, 1)
+    row_height = float(row_bottom - row_top)
+    if row_height < 0.025:
+        return img, None
+
+    h, w = img.shape
+    x0, y0 = np.maximum(np.floor(glass.min(axis=0)).astype(int), 0)
+    x1, y1 = np.minimum(np.ceil(glass.max(axis=0)).astype(int) + 1, [w, h])
+    if x0 >= x1 or y0 >= y1:
+        return img, None
+
+    yy, xx = np.mgrid[y0:y1, x0:x1]
+    points = np.stack((xx, yy), axis=-1).astype(np.float32)
+    uv = cv2.perspectiveTransform(points.reshape(1, -1, 2), to_surface)
+    u, v = uv.reshape(*xx.shape, 2).transpose(2, 0, 1)
+    inside_glass = (u >= 0) & (u <= 1) & (v >= 0) & (v <= 1)
+
+    # The upper edge of the reflected object runs beneath the light.
+    # The object extends below the glass, hiding its lower edge.
+    line_y = min(float(row_top + rng.uniform(0.67, 0.88) * row_height), 0.94)
+    tilt = rng.uniform(-0.018, 0.018)
+    dy = v - line_y - tilt * (u - 0.5)
+    object_right = rng.uniform(0.48, 0.68)
+    radius = rng.uniform(0.035, 0.065)
+    center_x = (object_right - 0.14) / 2
+    half_width = (object_right + 0.14) / 2
+    qx = np.abs(u - center_x) - half_width + radius
+    qy = np.abs(dy - 0.58) - 0.58 + radius
+    distance = (np.hypot(np.maximum(qx, 0), np.maximum(qy, 0))
+                + np.minimum(np.maximum(qx, qy), 0) - radius)
+    silhouette = np.clip(0.5 - distance / 0.009, 0, 1)
+
+    # Broadband glow is weak; the narrow core carries the visible specular
+    # line. Let the core run slightly past the object's shoulder.
+    core_width = float(row_height * rng.uniform(0.010, 0.018))
+    strength = rng.uniform(0.68, 0.95)
+    core = np.exp(-0.5 * (dy / core_width) ** 2)
+    halo = np.exp(-0.5 * (dy / (core_width * 2.8)) ** 2)
+    line_end = object_right + rng.uniform(0.025, 0.08)
+    taper = np.clip((line_end - u) / 0.055, 0, 1)
+    reflected_light = taper * (strength * core + 0.09 * halo)
+    active = inside_glass & ((reflected_light > 0.001) | (silhouette > 0))
+    if not active.any():
+        return img, None
+
+    source = img[y0:y1, x0:x1]
+    encoded = source[active].astype(np.float32) / 255
+    transmitted = np.where(encoded <= 0.04045, encoded / 12.92,
+                           ((encoded + 0.055) / 1.055) ** 2.4)
+    reflection = silhouette[active] * rng.uniform(0.49, 0.64)
+    # A dark reflected object contributes little light while allowing the
+    # display's own light through. A faint round glint gives it surface detail.
+    glint = 0.05 * np.exp(-0.5 * (((u - (object_right - 0.14)) / 0.023) ** 2
+                                 + ((dy - 0.10) / 0.021) ** 2))
+    reflected_scene = 0.012 + glint[active]
+    light = np.clip(transmitted * (1 - reflection)
+                    + reflected_scene * reflection + reflected_light[active], 0, 1)
+    encoded = np.where(light <= 0.0031308, light * 12.92,
+                       1.055 * light ** (1 / 2.4) - 0.055)
+    out = img.copy()
+    region = out[y0:y1, x0:x1]
+    region[active] = np.rint(encoded * 255).astype(np.uint8)
+    return out, dict(core_width=float(core_width), strength=float(strength),
+                     line_y=line_y, tilt=tilt, line_end=float(line_end),
+                     object_right=float(object_right), reflection_pixels=int(active.sum()))
 
 
 def apply_shear(img, rng):

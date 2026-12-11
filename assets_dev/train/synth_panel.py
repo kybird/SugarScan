@@ -68,7 +68,7 @@ from synth_profiles import (  # noqa: E402
     _glyph_mask,
     device_identity, STATEFUL_ELEMENTS, PROFILE_INVERTED, lay_val, REGIONS)
 from synth_lcd import (add_band_reflection, add_band_shadow, add_shadow_streak,  # noqa: E402
-                       add_local_shadow,
+                       add_glass_highlight, add_local_shadow,
                        seg_text, seg_text_width, seg_weight_from_variant,
                        SEG_WEIGHTS, SEG_SLANT)
 from measure_panel_stats import edge_density_outside  # 같은 자(AC#4)  # noqa: E402
@@ -195,6 +195,22 @@ LCD_TOKENS = {
 # 같은 라벨 부류의 표기 변형. 기기는 이 중 하나만 쓴다.
 _MEM_VARIANTS = {"M", "mem", "memory"}
 LCD_UNITS = ["mg/dL", "mg /dL", "mg/dl"]   # 843(gmate), 1991, 1058, 1903, #33 99
+# 153차(2026-12-05) — mmol/L 표시의 단위 글자. 실물 근거는 DC238 13장(EzSmart)
+# 전부 visible_unit "mmol/L" (_diag/dc238_skipped_context_20261121/
+# visual_review.json — 소문판 "mmol/l" 은 서술 문장뿐, 구조 필드는 대문자판 하나).
+# 이 풀은 값이 mmol/L 소수점 표시일 때만 쓰인다 — mg/dL 기기 선언(texts)과
+# 섞지 않는다. 같은 기기가 장마다 다른 변형을 쓰면 실물에 없는 변형을
+# 가르치는 규칙(2026-09-12 정정)은 그대로라, 풀이 늘어도 crc32 로 기기당
+# 하나만 고른다.
+LCD_UNITS_MMOL = ["mmol/L"]
+# 154차(2026-12-05) — 소수점 도트의 stroke_plane ID. 153차까지는 이 상수와
+# 도트 그리기가 호출부 래퍼(common115/116 이 정의, 127/130 은 common115 참조)
+# 에 있었다 — 그래서 render_panel 을 직접 부르면 display_value 는 '10.0' 인데
+# 화면 도트·ID_DEC 마스크가 없었다(154차 repro154.json 재현). 정의는 공통
+# 생성기 한 곳으로 모은다. 규약: (v // 16) == 11 이면 소수점 전용 대역 —
+# 숫자 자리는 (j + 1) * 16 부터라 5자리 값(최고 96)과 겹치지 않는다.
+ID_DEC_BASE = 11               # (v // 16) == 11 → 소수점 전용 stroke_plane ID
+ID_DEC = ID_DEC_BASE * 16 + 1  # 177
 LCD_ICONS = ["battery", "bluetooth", "curved-right", "curved-left",
              "tri-right", "tri-down", "triangle", "blood-drop", "mem-flag",
              "smile"]
@@ -710,9 +726,24 @@ def _draw_digit_uniform(img, x, y, dh, ch, w_target, ink, variant, glyph_cache,
     m8 = cache["8"]
     sx = w_target / max(1, m8.shape[1])
     w_ch = max(2, int(round(m.shape[1] * sx)))
-    if w_ch != m.shape[1]:
+    # 165차(2026-12-05) — 그리기 영역(슬롯 폭)을 벗어나는 글리프는 **가로 폭만**
+    # 맞춘다. 균일 x-압축(sx)은 '8' 기준이라 4·7 처럼 8 보다 넓은 글리프가
+    # w_target 을 넘어 왼쪽으로 늘어나 인접 자리 잉크와 겹쳤다(156s25 Bold
+    # "114" — 워프 전 자리 교차 310px, 164차에서 겹침은 제거). 그러나 164 는
+    # f=w_target/w_ch 통일 축소라 비율 유지 때문에 높이도 같이 줄었다(4:
+    # 303→250px — 카드 "숫자 높이를 유지해 합성 자리 겹침을 고치고 학습 노출을
+    # 확인한다"). 165 는 높이 dh 와 상하 기준선(마스크 행 [0, dh), dy=0 —
+    # 비축소 글리프와 같은 원래 배치)을 유지하고 가로 폭만 w_target 으로
+    # 압축한다(INTER_AREA) — 왼쪽 잘라내기가 아니라 전체 획을 보존하는 압축이라
+    # 획이 사라지지 않는다. 슬롯 원점(폭==w_target → gx==x)·피치·좁은 1 의
+    # 오른쪽 정렬은 그대로다. 렌더·glyph plane·stroke ID 는 아래에서 같은
+    # (m, gx, dy) 을 쓴다 — 유효 마스크 위치/기준 하나.
+    h_ch = dh
+    if w_ch > w_target:
+        w_ch = w_target
+    if w_ch != m.shape[1] or h_ch != m.shape[0]:
         interp = cv2.INTER_AREA if w_ch < m.shape[1] else cv2.INTER_NEAREST
-        m = cv2.resize(m.astype(np.uint8) * 255, (w_ch, dh),
+        m = cv2.resize(m.astype(np.uint8) * 255, (w_ch, h_ch),
                        interpolation=interp) > 96
     if feat is not None:
         segs = _seg7_masks(variant, dh, w_target, glyph_cache)
@@ -721,7 +752,9 @@ def _draw_digit_uniform(img, x, y, dh, ch, w_target, ink, variant, glyph_cache,
             mcv = np.zeros((dh, w_target), bool)
             ww0 = min(m.shape[1], w_target)
             hh0 = min(m.shape[0], dh)
-            mcv[:hh0, w_target - ww0:] = m[:hh0, :ww0]
+            # 165차 — 축소 글리프도 높이를 유지해 hh0==dh 다(모든 글리프가 같은
+            # 상하 기준선). 배치 식 자체는 불변이다.
+            mcv[dh - hh0:, w_target - ww0:] = m[:hh0, :ww0]
             off = segs["8"] & ~mcv
             on = mcv if feat["kind"] == "offghost" else (mcv & ~seg_m)
             region = img[y:y + dh, x:x + w_target]
@@ -771,16 +804,53 @@ def _draw_digit_uniform(img, x, y, dh, ch, w_target, ink, variant, glyph_cache,
     # _glyph_mask 가 잉크 경계로 잘라내므로 폰트의 원래 자리 정보가 사라진다 —
     # 여기서 되살린다.
     gx = x + (w_target - w_ch)
-    region = img[y:y + dh, gx:gx + w_ch]
-    hh = min(region.shape[0], dh)
-    ww = min(region.shape[1], w_ch)
+    dy = dh - m.shape[0]          # 165차 — 높이 보존으로 항상 0(상하 기준선 유지).
+    region = img[y + dy:y + dh, gx:gx + w_ch]
+    hh = min(region.shape[0], m.shape[0])
+    ww = min(region.shape[1], m.shape[1])
     region[:hh, :ww][m[:hh, :ww]] = ink
     if plane is not None:
-        preg = plane[y:y + dh, gx:gx + w_ch]
+        preg = plane[y + dy:y + dh, gx:gx + w_ch]
         preg[:hh, :ww][m[:hh, :ww]] = 255
     if stroke_plane is not None:
-        _paint_stroke_ids(stroke_plane, m, gx, y, stroke_base,
+        _paint_stroke_ids(stroke_plane, m, gx, y + dy, stroke_base,
                           stroke_reg, ch, feat, hh, ww)
+
+
+def _draw_dec_dot(img, x_prev, wt_prev, x_curr, y, dh, ink,
+                  plane=None, stroke_plane=None):
+    """마지막 두 자리 사이 하단 기준선의 LCD 소수점 도트 — 공통 규약 하나.
+
+    154차(2026-12-05). 153차까지는 이 도트를 호출부 래퍼(common115/116/127/130)
+    의 _draw_digit_uniform 훅이 렌더 도중 패치해 그렸다. 그 결함(직접 호출에서
+    display_value '10.0' 인데 ID_DEC 픽셀 0 — repro154.json)을 닫으려면 도트의
+    결정과 그리기가 공통 진입점 안에 있어야 한다. **그릴지는 display_unit
+    결정 하나가 정한다**(호출부가 _render_once 의 숫자 루프에서 _unit_mmol 일
+    때만 부른다 — 래퍼가 따로 그리면 두 번 그려진다). 기하는 153차 래퍼 훅과
+    문자 단위로 같다(봉인 소수점 장면 재렌더 보존 — verify154 관문): 도트 한
+    변 = clamp(간격-2, 4, round(dh*0.11)), 간격 중앙, 숫자 아랫선에 맞춘다.
+    좌표는 그린 숫자와 같은 평면이므로 133 체인의 glyph_scale 축은 이 함수를
+    감싸 숫자와 같은 성분별 변환을 적용한다(common127 — 새 규약 생산 아님).
+    잉크는 값 숫자와 같은 ink, glyph_plane 은 255, stroke_plane 은 ID_DEC(177)
+    로 스탬프한다 — 워프·합성·640 투영이 숫자 획과 같은 변환을 통과한다.
+    반환: 칠한 상자 (dx0, dy0, dx1, dy1) — 패널 밖 등으로 못 그리면 None."""
+    gap_l = x_prev + wt_prev
+    gap_r = x_curr
+    gap_w = gap_r - gap_l
+    dot_s = max(4, min(max(4, gap_w - 2), int(round(dh * 0.11))))
+    cx_d = (gap_l + gap_r) // 2
+    dx0 = max(0, cx_d - dot_s // 2)
+    dx1 = min(img.shape[1], dx0 + dot_s)
+    dy1 = min(img.shape[0], y + dh)
+    dy0 = max(0, dy1 - dot_s)
+    if dx1 <= dx0 or dy1 <= dy0:
+        return None
+    img[dy0:dy1, dx0:dx1] = ink
+    if plane is not None:
+        plane[dy0:dy1, dx0:dx1] = 255
+    if stroke_plane is not None:
+        stroke_plane[dy0:dy1, dx0:dx1] = ID_DEC
+    return (int(dx0), int(dy0), int(dx1), int(dy1))
 
 
 def _dot_time_text(rng, fmt_i=None, fmts=None, widest=False):
@@ -924,6 +994,13 @@ BG_FLAT_P = 0.15               # 이 확률로는 예전처럼 단색만 둔다
 # 픽셀 일치여야 한다(카드 「합성기 음성 장면 렌더」 AC#4).
 DISTRACT_LAYER = False
 DISTRACT_FAMILY = None         # 이 장면의 계열. None = 단색 대조군(그리지 않음)
+PROFILED_SCENES = ("profile_device", "lcd_photo")
+
+
+def casing_ids_for_scene(scene):
+    from profile_meter_scene import CASINGS, LCD_PHOTO_PROFILES
+
+    return LCD_PHOTO_PROFILES if scene == "lcd_photo" else tuple(CASINGS)
 
 
 def _bg_field(W, H, brng, base):
@@ -1140,8 +1217,210 @@ def _reflection_mask(W, H, kind, orng):
     return msk, alpha
 
 
+# ── LCD 유리 반사층(157차 2026-12-05 — 카드 「LCD 유리 위의 투명 반사를 합성기에서
+#    분리해 구현한다」) ──
+# 레거시 대각선 반사(156차 AC#1 이 고정한 synth_lcd.add_shadow_streak 밝은 극성 분기)를
+# **대체**하는 층 하나. 구조는 156 봉인 실측(정문 _diag/glass_reflect_polarity156_20261205,
+# 819 실측 probe156_reflection)에서 온다: 밝은 경계선(주 선 taper+보조 띠 페이드)과
+# 그 아래 어두운 물체 반사(D(u)·W(v) 엔벨로프). 156 에 없던 물체 국소 윤곽(819 유리
+# 안 사각 테두리)을 SDF 경계선으로 더한다.
+#
+# 156 과의 의도적 차이 하나 — **반사 아래 획을 마스크로 보존하지 않는다.** 156 은 표시
+# 잉크에서 감쇠를 K_SIL_STROKE 로 줄여 획을 살렸지만, 이 층은 표시와 반사를 합성한
+# 결과 그대로 둔다(카드 AC#2 "반사 아래 획은 숫자 마스크로 밝기를 복원하거나 뚫어서
+# 보존하지 말 것"). 마스크는 지지영역 측정에만 쓴다.
+#
+# 좌표 규약(156 규약 ④ 계승): 세로 거리·두께 = 유리 높이 분수(hf), 가로 위치·길이 =
+# 유리 폭 분수. 층은 **워프 전 유리면 좌표**에서 만들고 밴드·글리프와 같은 카메라
+# 워프를 통과한다 — 반사가 숫자와 한 원좌표계에 묶인다([[unnamed-coordinate-frame]]).
+GLASS_LINE_REL_Y = 0.825        # 주 선 세로 위치 — 밴드 AABB 높이 비율(156 LINE_REL_Y)
+GLASS_LINE_SPAN = 0.90          # 주 선 가로 길이 — 유리 폭 비율(156 LINE_SPAN_FRAC)
+GLASS_MAIN_FWHM_HF = 0.010089   # 주 선 FWHM, hf — 156 (819 18px/1784)
+GLASS_AUX_FWHM_HF = 0.007847    # 보조 띠 FWHM, hf — 156 (819 14px/1784)
+GLASS_AUX_GAP_HF = 0.010652     # 보조 띠 중심 간격(주 중심 위), hf — 156 (819 19px/1784)
+GLASS_LINE_OVER_BRIGHT = 1.10   # 주 선 목표 = 유리 창 밝은 성분 중앙값×1.10 — 156 LINE_OVER_INK
+GLASS_TAPER_R = 0.7854          # 주 선 우측 taper 비 — 156 (819 185.2/235.75)
+GLASS_AUX_OVER_BRIGHT = 0.95    # 보조 띠 목표 비 — 156 AUX_OVER_INK
+GLASS_AUX_FADE_U = (0.55, 0.71) # 보조 띠 진폭 페이드 구간 — 156 (819 소멸)
+GLASS_SIL_TOP_GAP = (0.030830, 0.057736, 0.11, 0.89)  # 물체 상단 간격 hf @u0.11/u0.89·구간 — 156
+GLASS_SIL_BOTTOM_V = 0.91345    # 물체 반사 하단 v — 156 (819 2492−862)/1784
+GLASS_SIL_RAMP_HF = 0.016819    # 물체 반사 상하단 완만부, hf — 156 (819 30px/1784)
+GLASS_SIL_DARK_KNOTS = [[0.023, 0.511], [0.195, 0.616], [0.366, 0.619],
+                        [0.538, 0.676], [0.881, 0.425], [0.95, 0.40]]  # 어두움 D(u) — 156 봉인
+GLASS_STROKE_WIN_HF = 0.0336    # 밝은 성분 측정 창(선 중심 ±, hf) — 156 STROKE_REF_WIN_HF
+# 물체 국소 윤곽 — 819 참조 눈견 구조 선언(측정값 아니다 — 카드 "실제 819 는 비교판
+# 참고용만". 157 봉인 문서에 구조 선언으로 명시한다).
+GLASS_OBJ_U0 = 0.02             # 물체 왼쪽 모서리(유리 폭 분수) — 819 유리 왼 가장자리 안쪽
+GLASS_OBJ_U1 = 0.62             # 물체 오른쪽 모서리 — 819 반사 물체 테두리 위치(참고)
+GLASS_OBJ_CORNER_R_HF = 0.055   # 상단 둥근 모서리 반경, hf — 819 둥근 상단 모서리(참고)
+GLASS_OBJ_EDGE_SIG_HF = 0.006   # 윤곽선 두께(가우시안 σ, hf)
+GLASS_OBJ_DARK = 10.0           # 반사된 물체 내부 목표 밝기(sRGB) — 검은 판이 아니다(같은 폭 검은 띠 금지)
+GLASS_OBJ_EDGE_LIFT = 40.0      # 윤곽선 들어올림(sRGB) — 어두운 물체의 밝은 테두리
+
+
+def _lcd_glass_reflect_layer(pre, glass_rect, band_quad, seeded=None):
+    """유리면 좌표(워프 전 축정렬 유리 사각)에서 LCD 유리 반사층 필드를 만든다.
+
+    난수 0 — 전부 봉인 상수와 pre 영상의 결정적 측정만으로 계산한다. A/B 두 팔이
+    같은 기저에서 유리층만 갈리려면 층이 난수 흐름을 건드려서는 안 된다.
+    반환 dict(f_main, G_main, f_aux, rho, R_obj, sup, bright_ref, G_L, G_R, G_aux,
+              v_line, sig_main, sig_aux, gap_aux) 또는 dict(fail=...).
+    합성(워프 뒤 순서 — 156 COMPOSITE_ORDER 계승):
+      ① 주 선  f←f+f_main·(G_main(u)−f)   ② 보조 띠 f←f+f_aux·(G_aux−f)
+      ③ 물체   f←f·(1−rho)+R_obj·rho     — 획 보존 인수 없음(자연 합성).
+
+    seeded(166차, 2026-12-05) — None 이면 157 기본 변형(밴드 유도) 그대로다. dict 를
+    넘기면 반사선 위치(v_line)·폭(fwhm_main_hf·fwhm_aux_hf)·세기(over_bright)와 반사
+    물체 위치(obj_u0·obj_u1)를 **인자 값**(호출부가 전용 시드 분포에서 뽑아 봉인 전달)
+    으로 쓰고, 세기 앵커 bright_ref 는 밴드가 아니라 **유리 사각 자신**의 창(선 위치 ±
+    GLASS_STROKE_WIN_HF·gh × 유리 전 폭) 오츠로 잰다. 형태 상수(taper 0.7854·aux 비율
+    0.95·페이드·실루엣·갭)는 157 봉인값 승계다. band_quad 는 seeded 경로에서
+    위치·세기에 쓰지 않는다.
+    """
+    H, W = pre.shape[:2]
+    gx0, gy0, gx1, gy1 = float(glass_rect[0]), float(glass_rect[1]), float(glass_rect[2]), float(glass_rect[3])
+    gw, gh = gx1 - gx0, gy1 - gy0
+    if gw < 40 or gh < 40:
+        return dict(fail="glass_too_small")
+    qb = band_quad
+    bx0, by0 = float(qb[:, 0].min()), float(qb[:, 1].min())
+    bx1, by1 = float(qb[:, 0].max()), float(qb[:, 1].max())
+    if seeded is not None:
+        # 166차 시드 경로 — 위치·폭·세기·물체 위치는 전부 인자(전용 시드가 정함),
+        # 세기 앵커는 유리 사각 창 오츠. 밴드 quad 는 쓰지 않는다.
+        v_line_f = float(seeded["v_line"])
+        if not (0.0 < v_line_f < 1.0):
+            return dict(fail="seeded_v_line_range")
+        Py = gy0 + v_line_f * gh
+        r0 = int(max(0.0, Py - GLASS_STROKE_WIN_HF * gh))
+        r1 = int(min(float(H), Py + GLASS_STROKE_WIN_HF * gh))
+        c0 = int(max(0.0, gx0))
+        c1 = int(min(float(W), gx1))
+        win = pre[r0:max(r1, r0 + 1), c0:max(c1, c0 + 1)]
+        if win.size < 50:
+            return dict(fail="stroke_window_empty")
+        thr, _ = cv2.threshold(win, 0, 255, cv2.THRESH_BINARY + cv2.THRESH_OTSU)
+        bright = win >= thr
+        dark = ~bright
+        if bright.sum() < 50 or dark.sum() < 50:
+            return dict(fail="otsu_degenerate")
+        med_bright = float(np.median(win[bright]))
+        med_dark = float(np.median(win[dark]))
+        bright_ref = max(med_bright, med_dark)
+        G_L = min(255.0, round(float(seeded["over_bright"]) * bright_ref))
+        G_R = min(255.0, round(GLASS_TAPER_R * G_L))
+        G_aux = min(255.0, round(GLASS_AUX_OVER_BRIGHT * bright_ref))
+        sig_main = (float(seeded["fwhm_main_hf"]) * gh) / 2.3548
+        sig_aux = (float(seeded["fwhm_aux_hf"]) * gh) / 2.3548
+    else:
+        if by1 - by0 < 8:
+            return dict(fail="band_too_small")
+        # 밝은 성분 중앙값 — 선 중심 ±GLASS_STROKE_WIN_HF·gh 창 × 밴드 사각 내 오츠
+        # 밝은 클래스. 156 은 봉인 획 마스크 중앙값(140)을 썼는데 그 마스크는 여기
+        # 없으므로 같은 창에서 오츠로 성분을 가른다(봉인 창 너비는 같다).
+        Py = by0 + GLASS_LINE_REL_Y * (by1 - by0)
+        r0 = int(max(0.0, Py - GLASS_STROKE_WIN_HF * gh))
+        r1 = int(min(float(H), Py + GLASS_STROKE_WIN_HF * gh))
+        c0 = int(max(0.0, bx0))
+        c1 = int(min(float(W), bx1))
+        win = pre[r0:max(r1, r0 + 1), c0:max(c1, c0 + 1)]
+        if win.size < 50:
+            return dict(fail="stroke_window_empty")
+        thr, _ = cv2.threshold(win, 0, 255, cv2.THRESH_BINARY + cv2.THRESH_OTSU)
+        bright = win >= thr
+        dark = ~bright
+        if bright.sum() < 50 or dark.sum() < 50:
+            return dict(fail="otsu_degenerate")
+        med_bright = float(np.median(win[bright]))
+        med_dark = float(np.median(win[dark]))
+        bright_ref = max(med_bright, med_dark)
+        G_L = min(255.0, round(GLASS_LINE_OVER_BRIGHT * bright_ref))
+        G_R = min(255.0, round(GLASS_TAPER_R * G_L))
+        G_aux = min(255.0, round(GLASS_AUX_OVER_BRIGHT * bright_ref))
+
+        sig_main = (GLASS_MAIN_FWHM_HF * gh) / 2.3548
+        sig_aux = (GLASS_AUX_FWHM_HF * gh) / 2.3548
+    gap_aux = GLASS_AUX_GAP_HF * gh
+    v_line = (Py - gy0) / gh
+    span_half = GLASS_LINE_SPAN / 2.0
+
+    yy, xx = np.mgrid[0:H, 0:W].astype(np.float64)
+    in_glass = ((xx >= gx0) & (xx < gx1) & (yy >= gy0) & (yy < gy1)).astype(np.float32)
+    uu = (xx - gx0) / gw
+    vv = (yy - gy0) / gh
+    dy = yy - Py
+    in_span = (np.abs(uu - 0.5) <= span_half).astype(np.float32)
+    f_main = np.exp(-0.5 * (dy / sig_main) ** 2) * in_span * in_glass
+    f_aux = (np.exp(-0.5 * ((dy + gap_aux) / sig_aux) ** 2) * in_span * in_glass)
+    fade_t = np.clip((GLASS_AUX_FADE_U[1] - uu) / (GLASS_AUX_FADE_U[1] - GLASS_AUX_FADE_U[0]),
+                     0.0, 1.0)
+    fade_t[uu <= GLASS_AUX_FADE_U[0]] = 1.0
+    f_aux *= fade_t
+    # 주 선 taper 목표 장(u 0.05→0.95 선형, 밖 클램프 — 156 규약)
+    tt = np.clip((uu - (0.5 - span_half)) / GLASS_LINE_SPAN, 0.0, 1.0)
+    G_main = (G_L + (G_R - G_L) * tt).astype(np.float32)
+    # 물체 반사 — 상단 간격 u별 · 하단 0.91345 · 완만부(156)
+    g011, g089, tu0, tu1 = GLASS_SIL_TOP_GAP
+    gap_u = g011 + np.clip((uu - tu0) / (tu1 - tu0), 0.0, 1.0) * (g089 - g011)
+    v_top = v_line + gap_u
+    ramp = GLASS_SIL_RAMP_HF
+    Wv = np.clip(np.minimum(vv - v_top, GLASS_SIL_BOTTOM_V - vv) / ramp, 0.0, 1.0)
+    Dk = np.interp(uu, np.array(GLASS_SIL_DARK_KNOTS)[:, 0], np.array(GLASS_SIL_DARK_KNOTS)[:, 1])
+    rho = (Dk * Wv * in_glass).astype(np.float32)
+    # 물체 국소 윤곽 — 둥근 상단 모서리 + 좌·우·상(경사) 직선부의 SDF 가우시안 경계선.
+    # 하단은 연다(819 에서 물체 아래 모서리는 보이지 않는다). 이는 구조 선언값이다.
+    # 166차 시드 경로에서는 물체 좌우 위치(u0·u1)가 전용 시드가 정한 인자다.
+    obj_u0 = float(seeded["obj_u0"]) if seeded is not None else GLASS_OBJ_U0
+    obj_u1 = float(seeded["obj_u1"]) if seeded is not None else GLASS_OBJ_U1
+    ox0 = gx0 + obj_u0 * gw
+    ox1 = gx0 + obj_u1 * gw
+    r = GLASS_OBJ_CORNER_R_HF * gh
+    sig_e = GLASS_OBJ_EDGE_SIG_HF * gh
+    ytop = gy0 + v_top * gh                      # 상단 모서리는 물체 상단 간격을 따른다
+    xL, xR = ox0 + r, ox1 - r
+    # 부분별 거리 — 상단(경사 직선, x 클램프), 좌·우 수직(호 끝점부터), 상단 두 호.
+    # 호 중심은 (xL, ytop(xL)+r)·(xR, ytop(xR)+r) — 상단선과 좌우변에 접한다.
+    d_top = np.abs(yy - ytop) + np.where((xx >= xL) & (xx <= xR), 0.0, np.inf)
+    def _ytop_at(x):
+        u_ = (x - gx0) / gw
+        t_ = min(max((u_ - tu0) / (tu1 - tu0), 0.0), 1.0)
+        return float(gy0 + (v_line + g011 + t_ * (g089 - g011)) * gh)
+    yL = _ytop_at(xL) + r
+    yR = _ytop_at(xR) + r
+    d_left = np.abs(xx - ox0) + np.where(yy >= yL, 0.0, np.inf)
+    d_right = np.abs(xx - ox1) + np.where(yy >= yR, 0.0, np.inf)
+    dLc = np.hypot(xx - xL, yy - yL)
+    angL = np.degrees(np.arctan2(-(yy - yL), xx - xL))             # y-위 좌표각
+    d_arcL = np.where((angL >= 90.0) & (angL <= 180.0), np.abs(dLc - r), np.inf)
+    dRc = np.hypot(xx - xR, yy - yR)
+    angR = np.degrees(np.arctan2(-(yy - yR), xx - xR))
+    d_arcR = np.where((angR >= 0.0) & (angR <= 90.0), np.abs(dRc - r), np.inf)
+    d_edge = np.minimum(np.minimum(np.minimum(d_top, d_left), d_right),
+                        np.minimum(d_arcL, d_arcR))
+    edge = np.exp(-0.5 * (d_edge / sig_e) ** 2)
+    edge[~np.isfinite(edge)] = 0.0
+    edge = np.nan_to_num(edge, nan=0.0, posinf=0.0, neginf=0.0).astype(np.float32)
+    # 반사된 장면광은 **선형광** 값으로 둔다 — 합성이 선형광(add_glass_highlight 규약:
+    # "transmission and light reflected by the glass are combined in linear light")이기
+    # 때문이다. sRGB 공간 곱셈(156 배경 형태)은 반사 아래 획을 배경과 함께 죽였다(157
+    # 스모크 _smoke_AB 에서 확인) — 마스크 복원 없이는 획 추적이 무너진다. 선형광은
+    # 같은 감쇠에서 획 대비를 자연 보존한다(합성 결과 그대로 — 카드 AC#2).
+    def _srgb_to_lin(c):
+        c_ = np.asarray(c, np.float64) / 255.0
+        return np.where(c_ <= 0.04045, c_ / 12.92, ((c_ + 0.055) / 1.055) ** 2.4)
+    R_obj = (_srgb_to_lin(GLASS_OBJ_DARK + GLASS_OBJ_EDGE_LIFT * edge)).astype(np.float32)
+
+    sup = ((f_main > 0) | (f_aux > 0) | (rho > 0)).astype(np.uint8)
+    return dict(f_main=f_main.astype(np.float32), G_main=G_main,
+                f_aux=f_aux.astype(np.float32), rho=rho, R_obj=R_obj, sup=sup,
+                bright_ref=bright_ref, G_L=float(G_L), G_R=float(G_R), G_aux=float(G_aux),
+                v_line=float(v_line), sig_main=float(sig_main), sig_aux=float(sig_aux),
+                gap_aux=float(gap_aux))
+
+
 def render_panel(value, rng, profile=None, scene="panel", trait=None,
-                 skip_digits=False, screen_mode="glucose", render_options=None):
+                 skip_digits=False, screen_mode="glucose", render_options=None,
+                 display_unit=None):
     """물리 패널 한 장. 반환 dict:
       panel   최종 캔버스(uint8, 긴 변 896)
       quad    밴드 쿼드 4x2(float32, 캔버스 픽셀, TL-TR-BR-BL) — 이미지와 같은
@@ -1150,24 +1429,73 @@ def render_panel(value, rng, profile=None, scene="panel", trait=None,
       glyph_plane_check  글리프 평면 자가검사 점수(1에 가까울수록 일관 변환)
       density 최종(광학 뒤) 밴드 밖 엣지 밀도 — 같은 자로 잰 값
       rects   배치 사각형(겹침 0 검증용), dropped  뺀 요소
+      display_unit  표시 단위 결정(None|'mgdl'|'mmol_l') — 153차(2026-12-05)
+      unit_text_drawn 실제로 액정에 그린 단위 글자(안 그려지면 None)
+      display_value 화면에 표시되는 값 문자열(mmol/L 는 마지막 두 자리 사이 점)
     trait — 계획(build_plan)이 정한 설계 축을 주입한다(2026-10-04 사람 설계:
     "각축들의 랜덤값들을 json 으로 만든 후 생성"). 7 종류·프로파일·극성·대비
     계수를 렌더마다 뽑지 않고 계획 행에서 읽는다 — 굽기 전에 축 분포를 감사
     할 수 있고, 렌더러 수정으로 재렌더해도 축 내용이 동결된다.
     밀도는 광학 뒤에 재서 목표에 못 미치면 부족분을 올려 최대 3회 재렌더한다 —
-    계수 추측으로 맞추지 않는다(1판의 교훈)."""
+    계수 추측으로 맞추지 않는다(1판의 교훈).
+    display_unit — **표시 단위 결정 하나**(153차 카드 「합성 혈당계의 숫자 형식과
+    LCD 단위를 일치시킨다」 AC#2). 'mmol_l' 이면 단위 글자를 mmol/L 로 그리고
+    display_value 는 소수점 문자열이 된다. 154차(2026-12-05)부터 값 숫자·소수점
+    도트·ID_DEC 마스크도 이 결정 하나에서 **이 함수가 직접** 그린다(_draw_dec_dot
+    — 153차까지는 common115/116/127/130 의 _draw_digit_uniform 훅이 그려서,
+    직접 호출에서는 표시 문자열만 있고 도트 픽셀이 없었다 — repro154.json).
+    학습 래퍼는 도트를 다시 그리지 않는다(두 번 그림 금지). None 은 기존 경로
+    그대로 — 난수 소비도 픽셀도 바뀌지 않는다(봉인 코퍼스 재렌더 동치 유지)."""
     if render_options is not None:
         allowed = {"zoom_range", "allow_clip_shot", "min_band_frac", "pose_scale",
                    "shared_numeric_layout", "isolated_optics", "shift_x_frac",
-                   "confuse"}     # 38차 혼동 영역(2026-11-25) — 키가 없으면 아무 것도 안 한다
+                   "confuse", "glass_highlight_p", "glass_highlight_seed",     # 38차 혼동 영역(2026-11-25) — 키가 없으면 아무 것도 안 한다
+                   "lcd_glass_reflect",
+                   "photo_grip_p", "photo_reflection_p", "photo_closeup_p", "photo_pitch_deg"}
         unknown = set(render_options) - allowed
         if unknown:
             raise ValueError(f"unknown render options: {sorted(unknown)}")
+        photo_keys = {"photo_grip_p", "photo_reflection_p", "photo_closeup_p", "photo_pitch_deg"}
+        if photo_keys & render_options.keys() and scene != "lcd_photo":
+            raise ValueError("photo framing and optics options require lcd_photo")
+        for key in ("photo_grip_p", "photo_reflection_p", "photo_closeup_p"):
+            if not 0 <= render_options.get(key, 0.0) <= 1:
+                raise ValueError(f"{key} must be between 0 and 1")
+        if not -35 <= render_options.get("photo_pitch_deg", 0.0) <= 35:
+            raise ValueError("photo_pitch_deg must be between -35 and 35")
+        if "lcd_glass_reflect" in render_options:
+            _lg = render_options["lcd_glass_reflect"]
+            if (not isinstance(_lg, dict) or not set(_lg) <= {"legacy_off", "layer", "seeded"}
+                    or not all(isinstance(v, bool) for v in _lg.values() if not isinstance(v, dict))):
+                raise ValueError("lcd_glass_reflect must be dict(legacy_off=bool, layer=bool[, seeded=dict])")
+            # 새 유리층은 157차 AC#1 이 고정한 레거시 대각선 반사(synth_lcd.add_shadow_streak
+            # 밝은 극성 분기 — 156 A 기저의 넓은 대각선 밝은 띠)를 **대체**하는 자리다.
+            # 레거시를 남긴 채 얹는 조합은 대체가 아니라 이중 반사라 거절한다.
+            if _lg.get("layer") and not _lg.get("legacy_off"):
+                raise ValueError("lcd_glass_reflect layer requires legacy_off (the layer replaces the legacy overlay)")
+            # 166차(2026-12-05) — 시드 변형: 반사선 위치·폭·세기와 반사 물체 위치를
+            # **유리면 좌표 분수 + 전용 시드가 정한 값**(호출부가 봉인 분포에서 뽑아 명시
+            # 전달)으로 고정한다. 157 기본 변형이 밴드 quad AABB 로 선 위치(Py)와 세기
+            # 앵커(bright_ref)를 정하는 것과 다르다 — 카드 "밴드/정답 상자·숫자 높이나
+            # 글리프 마스크로 정하지 않는다". 기본 변형( seeded 없음 )은 157 과 완전히
+            # 같은 경로다(바이트 동치 — build166 관문이 증명).
+            if "seeded" in _lg:
+                _sd = _lg["seeded"]
+                _need = {"v_line", "fwhm_main_hf", "fwhm_aux_hf", "over_bright",
+                         "obj_u0", "obj_u1"}
+                if not isinstance(_sd, dict) or set(_sd) != _need \
+                        or not all(isinstance(_sd[k], (int, float)) for k in _need):
+                    raise ValueError("lcd_glass_reflect seeded must be dict with exactly "
+                                     "v_line,fwhm_main_hf,fwhm_aux_hf,over_bright,obj_u0,obj_u1 floats")
+                if not _lg.get("layer") or not _lg.get("legacy_off"):
+                    raise ValueError("lcd_glass_reflect seeded requires layer=True and legacy_off=True")
         if "confuse" in render_options:
             _c = render_options["confuse"]
             if (not isinstance(_c, dict) or _c.get("arm") not in ("digits", "pattern")
                     or _c.get("region", "lcd") not in ("lcd", "bezel", "rows")):
                 raise ValueError("confuse must be dict(arm=digits|pattern, region=lcd|bezel|rows)")
+        if not 0 <= render_options.get("glass_highlight_p", 0.0) <= 1:
+            raise ValueError("glass_highlight_p must be between 0 and 1")
         if abs(float(render_options.get("shift_x_frac", 0.0) or 0.0)) > 0.5:
             raise ValueError("shift_x_frac must satisfy |v| <= 0.5")
         if "zoom_range" in render_options:
@@ -1176,6 +1504,13 @@ def render_panel(value, rng, profile=None, scene="panel", trait=None,
                 raise ValueError("zoom_range must satisfy 0 < lo <= hi <= 1")
         if render_options.get("min_band_frac", 0) < 0:
             raise ValueError("min_band_frac must be nonnegative")
+    # 153차(2026-12-05) — 표시 단위 결정 검증. 코드 화면은 큰 숫자가 보정
+    # 코드지 혈당값이 아니므로 mmol/L 표시는 성립하지 않는다(조용히 CODE 로
+    # 덮는 대신 명시적으로 거절한다 — 조용한 폴백은 결함을 숨긴다).
+    if display_unit not in (None, "mgdl", "mmol_l"):
+        raise ValueError(f"unknown display_unit: {display_unit!r}")
+    if display_unit == "mmol_l" and screen_mode == "code":
+        raise ValueError("mmol_l display is meaningless on a code screen")
     # 7 두 종류 뽑기(사람 결정 2026-10-04 "A+B+C , A+B+C+F 이렇게 두개야") —
     # 장(패널) 단위로 일관 적용(한 LCD 의 폰트 드라이버는 하나다). 라벨은
     # 항상 '7' — 모델이 두 형태 모두 7 로 읽어야 한다. **항상 rng 2개를
@@ -1186,9 +1521,14 @@ def render_panel(value, rng, profile=None, scene="panel", trait=None,
     _sp.SEVEN_KIND = (trait.get("seven") if trait is not None
                       and "seven" in trait else
                       ("7s" if _r7 < SEVEN_3SEG_P else "7"))
-    if scene == "profile_device":
-        from profile_meter_scene import CASINGS, lcd_profile
-        profile = lcd_profile(profile["id"] if profile is not None else rng.choice(tuple(CASINGS)))
+    if scene in PROFILED_SCENES:
+        from profile_meter_scene import lcd_profile
+
+        casing_ids = casing_ids_for_scene(scene)
+        pid = profile["id"] if profile is not None else rng.choice(casing_ids)
+        if pid not in casing_ids:
+            raise ValueError(f"{scene} does not support casing {pid!r}")
+        profile = lcd_profile(pid)
     elif profile is None:
         # 가중치가 없으면 구판 경로 그대로 — rng.choices 는 randrange 와 난수
         # 소비가 달라서, 갈아끼우면 같은 시드가 다른 코퍼스를 낸다.
@@ -1233,7 +1573,8 @@ def render_panel(value, rng, profile=None, scene="panel", trait=None,
     # 결과를 재서 보고만 한다(manifest.density).
     return _render_once(value, rng, profile, pid, inverted, scene=scene,
                         trait=trait, skip_digits=skip_digits,
-                        screen_mode=screen_mode, render_options=render_options)
+                        screen_mode=screen_mode, render_options=render_options,
+                        display_unit=display_unit)
 
 
 def _gpc_bg_contrast(img, quad, glass_rect):
@@ -1277,13 +1618,45 @@ def glyph_plane_score(img, quad, glyph_warped, glass_rect, ink_thr=None):
 
 
 def _render_once(value, rng, profile, pid, inverted, scene="panel", trait=None,
-                 skip_digits=False, screen_mode="glucose", render_options=None):
+                 skip_digits=False, screen_mode="glucose", render_options=None,
+                 display_unit=None):
     # 코드 화면은 3자리 고정폭 zero-pad(OneTouch Ultra 등 실측: 코드 25→"025").
     # 혈당 판독은 절대 앞에 0 이 안 붙는다 — 자릿수 형태 자체가 구분 신호다.
     options = render_options or {}
+    if scene == "lcd_photo":
+        # Frame an LCD, without the legacy band-size and band-cropping policy.
+        options = {"min_band_frac": 0.0, "allow_clip_shot": False,
+                   "photo_grip_p": .10 if pid == "onetouch_ultramini" else .28,
+                   "photo_reflection_p": .52,
+                   "photo_closeup_p": .95 if pid == "onetouch_ultramini" else .82, **options}
+    # 157차(2026-12-05) — LCD 유리 반사층 실험 옵션. 검증은 render_panel 에서 끝난다.
+    # legacy_off: 157 AC#1 이 고정한 레거시 대각선 반사(add_shadow_streak 밝은 극성 분기,
+    #             156 A 기저의 넓은 대각선 밝은 띠)의 시각 효과만 끈다 — 난수 소비는 보존.
+    # layer:      유리면 좌표에서 만든 반사층 하나를 같은 카메라 워프로 얹는다(legacy_off 필요).
+    _glass_reflect = options.get("lcd_glass_reflect")
+    _streak_apply = not (_glass_reflect is not None and _glass_reflect.get("legacy_off"))
+    if scene == "lcd_photo":
+        # Keep the optical RNG sequence, but replace the flat stripe in this mode.
+        _streak_apply = False
     label = (f"{value:03d}" if screen_mode == "code"
              and not options.get("shared_numeric_layout") else str(value))
     assert label.isdigit(), f"라벨 오염: {label!r}"
+
+    # ── 153차(2026-12-05) 표시 단위 결정 — 이 판의 단위 글자는 여기서 나온다 ──
+    # 결함은 소수점(mmol/L) 합성이 단위 글자를 여전히 mg/dL 로 그리는 것이었다
+    # (근거 134 정문 s132:gluneo_plus:023 재렌더 — "32.1" 옆 "mg/dL",
+    # groups134 봉인 프레임과 바이트 동치 재현, 153차 repro153.json).
+    # 단위 글자만 바꾼다 — 위치·높이·스킵 확률 규칙은 기존 그대로다(표시
+    # 여부 규칙 보존: 프로파일이 단위를 숨기면 mmol/L 결정이어도 안 그린다,
+    # OFF 화면도 기존 규칙 그대로다). 프로파일의 mg/dL texts 는 mmol/L
+    # 렌더에서 쓰지 않는다: 이 장의 값이 mg/dL 표시가 아니기 때문이다.
+    # 기기당 변형 하나 규칙(2026-09-12 정정)은 LCD_UNITS_MMOL 풀에도 그대로
+    # 적용한다 — crc32 결정적 선택.
+    _unit_mmol = display_unit == "mmol_l"
+    _unit_mmol_text = (LCD_UNITS_MMOL[zlib.crc32(pid.encode("utf-8"))
+                                      % len(LCD_UNITS_MMOL)]
+                       if _unit_mmol else None)
+    _unit_drawn = [None]   # 실제로 액정에 그린 단위 글자(반환 메타·검증 행용)
 
     # 촬영 변인(광학·카메라 포즈)은 **화면 내용과 독립**이어야 한다. 같은 rng
     # 를 쓰면 요소를 하나 켜는 것만으로 난수 흐름이 밀려 조명과 각도가 통째로
@@ -2145,6 +2518,7 @@ def _render_once(value, rng, profile, pid, inverted, scene="panel", trait=None,
         seg_info = "잔상 제각각 " + " ".join(f"{k}={v}" for k, v in slot_segs.items())
     glyph_cache = {}
     _band_clip = [0]        # 밴드 쿼드가 숫자 필드를 잘랐는가(자가검사)
+    _dec_rect = [None]      # 소수점 도트 상자(그린 평면 좌표) — 154차, _draw_dec_dot
     _band_shadow = [0]      # 이 장에 밴드 직격 그림자가 들어갔는가(매니페스트용)
     _band_reflect = [0]     # 이 장에 밴드 직격 반사광이 들어갔는가(매니페스트용)
     _comp_print = [0]       # 이 장에 경쟁 인쇄가 들어갔는가(매니페스트용)
@@ -2170,6 +2544,16 @@ def _render_once(value, rng, profile, pid, inverted, scene="panel", trait=None,
                                 plane=glyph_plane, feat=_f,
                                 stroke_plane=stroke_plane,
                                 stroke_base=(j + 1) * 16, stroke_reg=stroke_reg)
+            if _unit_mmol and j == n_vis - 1 and n_vis >= 2:
+                # 154차 — 소수점 도트는 표시 단위 결정(display_unit='mmol_l')이
+                # 내리는 그림이다. 값 숫자를 그린 **직후 같은 평면에** 그려서
+                # 도트가 뒤의 합성·광학·워프를 숫자와 똑같이 통과하게 한다
+                # (153차까지의 호출부 훅과 같은 타이밍 — 봉인 재렌더 보존).
+                # OFF(skip_digits)·1자리 값에서는 그리지 않는다(기존 규칙 보존).
+                _dec_rect[0] = _draw_dec_dot(
+                    img, x0 + (n_vis - 2) * pitch, glyph_w,
+                    x0 + (n_vis - 1) * pitch, y0, dh, ink_digit,
+                    plane=glyph_plane, stroke_plane=stroke_plane)
         for j in range(lead):           # 빈 슬롯 잔상 — 쿼드 안(필드 전체 폭)
             gx_ = x0 - (lead - j) * pitch if align != "left" \
                 else x0 + field_w + j * pitch
@@ -2228,8 +2612,12 @@ def _render_once(value, rng, profile, pid, inverted, scene="panel", trait=None,
                    else (band_l - max(6, int(dh * 0.12))) - (px0 + 4))
         if _cw_est > 20:
             # 실제로 들어갈 항목 중 가장 긴 것에 맞춘다(고정 문자열로 잡으면
-            # 기기 표기가 그보다 길 때 또 탈락한다).
-            _probe = [(profile.get("unit") or {}).get("texts", ["mg/dL"])[0],
+            # 기기 표기가 그보다 길 때 또 탈락한다). mmol/L 렌더는 mmol/L 로
+            # 잰다 — mg/dL 보다 넓은 글자를 대표로 안 넣으면 칼럼 보조 글자가
+            # mmol/L 폭에 못 들어가 통째로 빠진다(153차).
+            _probe = [(_unit_mmol_text
+                       if _unit_mmol_text is not None else
+                       (profile.get("unit") or {}).get("texts", ["mg/dL"])[0]),
                       "00-00"]
             _tf = (profile.get("time") or {}).get("fmts")
             _probe.append(_tf[0].format(h02="00", m02="00", M="0", M02="00",
@@ -2361,6 +2749,12 @@ def _render_once(value, rng, profile, pid, inverted, scene="panel", trait=None,
         _ut = _uts[zlib.crc32(pid.encode("utf-8")) % len(_uts)] \
             if (profile.get("unit") or {}).get("texts") else \
             _uts[rng.randrange(len(_uts))]
+        # 153차 — mmol/L 렌더는 단위 글자만 mmol/L 로 덮어쓴다. 위 선택식을
+        # 그대로 돌린 뒤 덮는다 — generic 풀 rng.randrange 소비를 빼면 난수
+        # 흐름이 밀려 같은 시드의 시간·날짜·배치가 통째로 바뀐다. 덮어쓰기만
+        # 하면 전후 픽셀 차이가 단위 글자 하나로 국한된다.
+        if _unit_mmol_text is not None:
+            _ut = _unit_mmol_text
         if _wide_t[0] < 0.75:
             # 칼럼 쪽: 밴드가 유리 왼쪽에 치우쳤으면 오른쪽, 아니면 왼쪽
             _right = (fx0 + field_all_w / 2) < (px0 + px1) / 2
@@ -2428,6 +2822,8 @@ def _render_once(value, rng, profile, pid, inverted, scene="panel", trait=None,
                                   f"wide:{_nm}", heights=text_heights, thick=aux_t, slant=aux_slant,
                                   digit_mask=_dmask, digit_w=_dw(aux_h))
                         used_texts.add(_txt)
+                        if _nm == "unit":
+                            _unit_drawn[0] = _txt
                         _cy_ = _r[3] + max(6, int(dh * 0.10))
             # 칼럼에서 CODE(=unit) 가 못 들어간 경우 — 하단행으로 물러난다.
             # wide_unknown 의 unit pos="below-right" 는 하단행 위치다.
@@ -2444,6 +2840,8 @@ def _render_once(value, rng, profile, pid, inverted, scene="panel", trait=None,
                                   heights=text_heights, thick=aux_t,
                                   slant=aux_slant)
                         used_texts.add(_ut)
+                        if _ut == "CODE" or _unit_mmol_text is not None:
+                            _unit_drawn[0] = _ut
         else:
             # 하단행형 — 정보행은 쿼드 안(밴드 예약 영역)이라 Placer 없이 그린다.
             # 배치 근거: 821(DATE·AM 1.29·12:23)·971(mg/dL·AM 9:48)·
@@ -2458,6 +2856,7 @@ def _render_once(value, rng, profile, pid, inverted, scene="panel", trait=None,
                                   "wide", heights=text_heights, thick=aux_t, slant=aux_slant,
                   digit_mask=_dmask, digit_w=_dw(aux_h))
                         used_texts.add(_ut)
+                        _unit_drawn[0] = _ut
                 if rng.random() < 0.8:
                     _tt = _dot_time_text(rng)
                     _tw2 = seg_text_width(_tt, aux_h, aux_slant, _dw(aux_h))
@@ -2482,6 +2881,9 @@ def _render_once(value, rng, profile, pid, inverted, scene="panel", trait=None,
             ut = _uts[zlib.crc32(pid.encode("utf-8")) % len(_uts)]
         else:
             ut = LCD_UNITS[rng.randrange(len(LCD_UNITS))]
+        # 153차 — mmol/L 덮어쓰기(가로형 칼럼과 같은 근거: rng 흐름 보존).
+        if _unit_mmol_text is not None:
+            ut = _unit_mmol_text
         # 높이는 aux_h 로 통일(AC#3) — 실사진 722 는 단위·시간이 같은 높이다.
         # 다만 **기기마다 다르다**: Gmate 는 mg/dL 이 날짜·시간 줄보다 작다
         # (사람 눈검 2026-09-15, 실촬 대조). 그래서 프로파일이 배수를 선언할
@@ -2578,6 +2980,7 @@ def _render_once(value, rng, profile, pid, inverted, scene="panel", trait=None,
                       heights=text_heights, thick=aux_t, slant=aux_slant,
                   digit_mask=_dmask, digit_w=_dw(aux_h))
             used_texts.add(ut)
+            _unit_drawn[0] = ut
 
     meal = profile.get("meal")
     if meal and _shown("meal", meal["p"]):
@@ -3230,7 +3633,9 @@ def _render_once(value, rng, profile, pid, inverted, scene="panel", trait=None,
     img = np.clip(img.astype(np.float32) * (1.0 - _orng.uniform(0.08, 0.22) * d2),
                   0, 255).astype(np.uint8)
     if _orng.random() < 0.35:
-        img = add_local_shadow(img, _effect_rng)
+        shaded = add_local_shadow(img, _effect_rng)
+        if scene != "lcd_photo":
+            img = shaded
     # 밴드 직격 그림자(GEN2 2026-10-04) — 난수 소비는 기존 블록 뒤에 이어
     # 붙인다. quad 는 이 시점의 패널 좌표 밴드 사각형(워프는 이후)이므로
     # 그림자도 밴드와 함께 워프된다. 저조도 행은 묶음으로 확률이 오른다.
@@ -3265,27 +3670,33 @@ def _render_once(value, rng, profile, pid, inverted, scene="panel", trait=None,
                         xe=int(min(px1, _cx + _px * _bw + _hx)),
                         y0=int(max(py0, _cy + _py * _gh - _hy)),
                         y1=int(min(py1, _cy + _py * _gh + _hy)))
-        img = add_band_shadow(img, _effect_rng, (float(quad[0][0]), float(quad[0][1]),
+        shaded = add_band_shadow(img, _effect_rng, (float(quad[0][0]), float(quad[0][1]),
                                          float(quad[2][0]), float(quad[2][1])),
                               ink=(ink_digit if inverted else None),
                               gaps=_gaps, cover=_cov)
-        _band_shadow[0] = 1
+        if scene != "lcd_photo":
+            img = shaded
+            _band_shadow[0] = 1
 
     # 긴 사각형 그림자 레이어(2026-10-09 사람: "레이어로 긴 사각형을 LCD 위에
     # 랜덤 투영") — 손가락·이물 캐스트 그림자. 강제 노브 SYNTH_FORCE_STREAK.
     if __import__("os").environ.get("SYNTH_FORCE_STREAK") or _orng.random() < SHADOW_STREAK_P:
         img = add_shadow_streak(img, _effect_rng, (float(quad[0][0]), float(quad[0][1]),
                                            float(quad[2][0]), float(quad[2][1])),
-                                ink=(ink_digit if inverted else None))
-        _band_shadow[0] = 1
+                                ink=(ink_digit if inverted else None),
+                                **({} if _streak_apply else {"apply": False}))
+        if _streak_apply or scene != "lcd_photo":
+            _band_shadow[0] = 1
 
     # 밴드 직격 반사광(GEN2 2026-10-05) — 난수 소비는 그림자 블록 뒤에
     # 이어 붙인다. 저조도와 묶지 않는다(반사는 밝은 곳에서도 생긴다).
     if _orng.random() < BAND_REFLECT_P:
-        img = add_band_reflection(img, _effect_rng,
+        reflected = add_band_reflection(img, _effect_rng,
                                   (float(quad[0][0]), float(quad[0][1]),
                                    float(quad[2][0]), float(quad[2][1])))
-        _band_reflect[0] = 1
+        if scene != "lcd_photo":
+            img = reflected
+            _band_reflect[0] = 1
     # 개수도 줄인다(2026-09-12): 크기만 줄였더니 작은 얼룩이 서너 개 겹쳐
     # 실물에 없는 반점 무늬가 됐다. 대부분 0~1개, 가끔 2개.
     _glare_log = []
@@ -3311,6 +3722,8 @@ def _render_once(value, rng, profile, pid, inverted, scene="panel", trait=None,
         glare_base = body_col if (options.get("isolated_optics")
                                   or options.get("confuse")) else int(img[gc_y, gc_x])
         glare = min(255, glare_base + _orng.uniform(40, 90))
+        if scene == "lcd_photo":
+            continue
         msk = msk * alpha
         img = np.clip(img.astype(np.float32) * (1 - msk) + glare * msk,
                       0, 255).astype(np.uint8)
@@ -3334,7 +3747,7 @@ def _render_once(value, rng, profile, pid, inverted, scene="panel", trait=None,
     #    수학적으로 같은 변환의 점 전용 경로(perspectiveTransform·transform)로
     #    돌린다 — 이미지 워프 함수에 점을 넣는 것은 값/좌표 혼동이다.
     scene_kind = "panel"
-    if scene not in ("panel", "device", "mixed", "photo_device", "profile_device"):
+    if scene not in ("panel", "device", "mixed", "photo_device", *PROFILED_SCENES):
         raise ValueError(f"unknown scene: {scene}")
     photo_meta = None
     # Independent RNG: adding a body must not change the next sample's LCD,
@@ -3343,11 +3756,12 @@ def _render_once(value, rng, profile, pid, inverted, scene="panel", trait=None,
     # 2026-09-28 device 비중 0.7 -> 0.5 — mixed 의 70% 가 전체기기 장면이라
     # TF 에서 밴드면적 30%+(클로즈업)가 1.9% 뿐었고 2317(LCD 만 확대) 형을
     # 못 배웠다. panel(LCD 크롭) 비중을 늘려 스케일 상위를 보강한다.
-    if scene in ("device", "photo_device", "profile_device") or (scene == "mixed" and _srng.random() < .5):
-        if scene == "profile_device":
+    if scene in ("device", "photo_device", *PROFILED_SCENES) or (scene == "mixed" and _srng.random() < .5):
+        if scene in PROFILED_SCENES:
             from profile_meter_scene import compose_profile_meter
+            frame_rng = random.Random(_oseed ^ 0x5E2D64C7) if scene == "lcd_photo" else None
             img, body_mask, glyph_plane, (ox, oy), photo_meta = compose_profile_meter(
-                img, glyph_plane, (px0, py0, px1, py1), _srng, pid)
+                img, glyph_plane, (px0, py0, px1, py1), _srng, pid, frame_rng=frame_rng)
         elif scene == "photo_device":
             from photo_meter_scene import compose_photo_meter
             img, body_mask, glyph_plane, (ox, oy), photo_meta = compose_photo_meter(
@@ -3380,6 +3794,10 @@ def _render_once(value, rng, profile, pid, inverted, scene="panel", trait=None,
         scale = LONG_SIDE / max(H, W)
         nh, nw = max(1, round(H*scale)), max(1, round(W*scale))
         sx, sy = nw/W, nh/H
+        if scene == "lcd_photo":
+            bx0, by0, bx1, by1 = photo_meta.pop("lcd_border_rect")
+            lcd_border = np.float32([[bx0*sx, by0*sy], [bx1*sx, by0*sy],
+                                     [bx1*sx, by1*sy], [bx0*sx, by1*sy]])
         img = cv2.resize(img, (nw, nh), interpolation=cv2.INTER_AREA)
         body_mask = cv2.resize(body_mask, (nw, nh), interpolation=cv2.INTER_AREA)
         glyph_plane = cv2.resize(glyph_plane, (nw, nh), interpolation=cv2.INTER_NEAREST)
@@ -3397,6 +3815,12 @@ def _render_once(value, rng, profile, pid, inverted, scene="panel", trait=None,
     quad0 = quad.copy()
     gp0 = glyph_plane.copy()
     pre = img.copy()
+    # 157차 — 유리 반사층 필드를 워프 전 유리면 좌표에서 만든다. 난수 0(결정적)이라
+    # A(legacy_off·층 없음)/B(legacy_off·층 있음) 두 팔이 같은 기저를 공유한다.
+    _glass_layer = None
+    if _glass_reflect is not None and _glass_reflect.get("layer"):
+        _glass_layer = _lcd_glass_reflect_layer(pre, (px0, py0, px1, py1), quad0,
+                                                seeded=_glass_reflect.get("seeded"))
     # 워프 경계색 — 물러나 찍으면 드러나는 것은 **몸체가 아니라 촬영 장소**다.
     # 구판은 body_col 이었다. 줌이 사다리의 예외 경로였을 때는 가장자리
     # 실오라기라 무해했지만, 배율을 난수로 돌리는 순간 화면의 상당 부분이
@@ -3421,6 +3845,9 @@ def _render_once(value, rng, profile, pid, inverted, scene="panel", trait=None,
                              CAM_YAW_MAX * _pose_scale)
     cam_pitch = _orng.uniform(-CAM_PITCH_MAX * _pose_scale,
                               CAM_PITCH_MAX * _pose_scale)
+    if "photo_pitch_deg" in options:
+        cam_pitch = options["photo_pitch_deg"]
+        do_pose = True
     # 손목 비틀림. ±1.5 는 굶주린 값이었다 — 합성 기울기 중앙값 0.63°/p90
     # 1.50° 라 사실상 꼿꼿한 판만 배웠고, 검출기가 실촬의 기울어진 밴드에서
     # 숫자를 잘랐다. 사람이 15도까지 넣으라고 정했다(2026-09-15).
@@ -3551,6 +3978,7 @@ def _render_once(value, rng, profile, pid, inverted, scene="panel", trait=None,
     _glass0 = np.float32([[px0, py0], [px1, py0], [px1, py1], [px0, py1]])
     Mk = Mr = None
     _clip_used = False
+    pose_applied = do_pose
 
     def _z_touch(q):
         """q 의 네 모서리가 프레임에 막 닿는 확대 배율(중심 기준)의 최솟값.
@@ -3602,6 +4030,7 @@ def _render_once(value, rng, profile, pid, inverted, scene="panel", trait=None,
         else:
             # 그래도 안 들어가면 포즈를 포기한다 — 자르는 것보다는 낫다.
             Mk, Mr = _mats(0.0)
+            pose_applied = False
         # 최소 밴드 비중 게이트(GEN2 2026-10-05) — 라벨이 사람 GT 최소
         # (MIN_BAND_FRAC) 밑으로 내려가면 포즈는 그대로 두고 중심 확대로
         # 끌어올린다. 유리가 프레임을 넘을 만큼은 키우지 않는다(확대 상한
@@ -3620,6 +4049,16 @@ def _render_once(value, rng, profile, pid, inverted, scene="panel", trait=None,
                 _z = min(_z, _zg * 0.999)
             Mz = _zoom_mat(_z)
             Mk = Mz if Mk is None else (Mz @ Mk)
+    closeup_applied = False
+    if scene == "lcd_photo" and _zoom_range[1] > .35:
+        from photo_meter_scene import lcd_closeup_matrix
+
+        framing_rng = random.Random(f"{_oseed}:lcd-closeup")
+        if framing_rng.random() < options["photo_closeup_p"]:
+            reframe = lcd_closeup_matrix(_warp_pts(_glass0, Mk, Mr), W, H, framing_rng, pid)
+            if reframe is not None:
+                Mk = reframe if Mk is None else reframe @ Mk
+                closeup_applied = True
     # 화면 안 가로 이동(2026-11-24, 옵션·기본 꺼짐). 포즈 경로(_mats)는 캔버스 중심 기준이라
     # _off_fx 가 들어가지 않는다 — 비포즈 경로(_zoom_mat)에만 있다. 옵션을 주면 최종 행렬에
     # 정수 가로 이동(긴 변의 비율)을 합성한다. 기기 이미지·커버리지·방해물·글리프/획 평면·쿼드가
@@ -3645,7 +4084,9 @@ def _render_once(value, rng, profile, pid, inverted, scene="panel", trait=None,
         from photo_meter_scene import composite_scene
         premultiplied = pre.astype(np.float32) * (body_mask.astype(np.float32) / 255)
         foreground = _warp_img(premultiplied, cv2.INTER_LINEAR, Mk, Mr, border=0)
-        img, neg_frame, photo_meta = composite_scene(foreground, cover, _brng, photo_meta)
+        texture_rng = np.random.default_rng(_oseed ^ 0x46C33D1A) if scene == "lcd_photo" else None
+        img, neg_frame, photo_meta = composite_scene(
+            foreground, cover, _brng, photo_meta, texture_rng=texture_rng)
     elif PROCEDURAL_BG or DISTRACT_LAYER:
         # 위 커버리지를 쓴다. 경계의 반투명(안티앨리어싱)
         # 은 그대로 살려 합성한다 — 기기만 선명하고 배경만 흐린 합성 경계
@@ -3722,6 +4163,105 @@ def _render_once(value, rng, profile, pid, inverted, scene="panel", trait=None,
             _oseed ^ _GRAIN_SEED).normal(0.0, _sigma, img.shape)
         img = np.clip(img.astype(np.float32) + _grain, 0, 255).astype(np.uint8)
 
+    # 157차 — LCD 유리 반사층 합성. 밴드·글리프와 같은 카메라 워프(Mk/Mr)를 통과한
+    # 필드를 유리 위에 얹는다. 합성 순서는 156 규약 계승: 주 선 → 보조 띠 → 물체 반사.
+    # **획 보존 인수는 없다** — 표시와 반사를 합성한 결과 그대로(카드 AC#2). glass_highlight
+    # 와 같은 자리(센서 그레인 뒤)가 이 파일의 유리 효과 규약이다. 지지 마스크는 측정용으로만
+    # 반환한다(반사 아래 획을 되살리는 데 쓰지 않는다).
+    _glass_meta = None
+    if _glass_layer is not None and "fail" not in _glass_layer:
+        def _wfield(fld):
+            return _warp_img(fld, cv2.INTER_LINEAR, Mk, Mr, border=0)
+        _f1 = _wfield(_glass_layer["f_main"])
+        _G1 = _wfield(_glass_layer["G_main"])
+        _f2 = _wfield(_glass_layer["f_aux"])
+        _rho = _wfield(_glass_layer["rho"])
+        _robj = _wfield(_glass_layer["R_obj"])
+        _supw = (_wfield(_glass_layer["sup"].astype(np.float32)) > 0)
+        # 측정용 마스크(판정 보조) — 지지영역 안 계량 세분화: 선 코어·세척 코어.
+        # 워프 필드 세트(f_main_w·f_aux_w·G_main_w·rho_w·R_obj_w)는 봉인 수식으로 최종
+        # 판을 A 에서 재구성해 바이트 검산하는 — 검증 전용 출력이다. 합성에는 쓰지 않는다.
+        _linec = (_wfield(_glass_layer["f_main"].astype(np.float32)) >= 0.5)
+        _washc = (_wfield(_glass_layer["rho"].astype(np.float32)) >= 0.3)
+        _fmw = _wfield(_glass_layer["f_main"].astype(np.float32))
+        _Gmw = _wfield(_glass_layer["G_main"].astype(np.float32))
+        _faw = _wfield(_glass_layer["f_aux"].astype(np.float32))
+        _rhow = _wfield(_glass_layer["rho"].astype(np.float32))
+        _robjw = _wfield(_glass_layer["R_obj"].astype(np.float32))
+        _imf = img.astype(np.float32)
+        _imf = _imf + _f1 * (_G1 - _imf)
+        _imf = _imf + _f2 * (_glass_layer["G_aux"] - _imf)
+        # 물체 반사 — 선형광 합성. 전송 표시광과 반사 장면광을 선형에서 섞는다
+        # (add_glass_highlight 규약과 같다). 획 보존 인수는 없다 — 아래 획은
+        # 이 합성의 결과로 남는다(카드 AC#2). rho==0 픽셀은 원본 바이트를 그대로
+        # 둔다 — sRGB 왕복변환의 ±1 LSB 가 프레임 전체에 흘러 나쁘지 않게(157
+        # 첫 빌드에서 실측한 함정: 전체 재인코딩 시 프레임 밖 97k 픽셀 ±1).
+        _touch = _rho > 0
+        if _touch.any():
+            _enc = np.clip(_imf[_touch], 0.0, 255.0) / 255.0
+            _lin = np.where(_enc <= 0.04045, _enc / 12.92,
+                            ((_enc + 0.055) / 1.055) ** 2.4)
+            _out = _lin * (1.0 - _rho[_touch]) + _robj[_touch] * _rho[_touch]
+            _enc2 = np.where(_out <= 0.0031308, _out * 12.92,
+                             1.055 * np.power(np.clip(_out, 0.0, None), 1 / 2.4) - 0.055)
+            _imf[_touch] = np.clip(_enc2, 0.0, 1.0) * 255.0
+        img = np.clip(_imf, 0, 255).astype(np.uint8)
+        _glass_meta = dict(bright_ref=round(float(_glass_layer["bright_ref"]), 2),
+                           G_L=float(_glass_layer["G_L"]), G_R=float(_glass_layer["G_R"]),
+                           G_aux=float(_glass_layer["G_aux"]),
+                           v_line=round(float(_glass_layer["v_line"]), 4),
+                           n_support_px=int(_supw.sum()),
+                           support=_supw.astype(np.uint8),
+                           line_core=_linec.astype(np.uint8),
+                           wash_core=_washc.astype(np.uint8),
+                           f_main_w=_fmw, G_main_w=_Gmw,
+                           f_aux_w=_faw, rho_w=_rhow, R_obj_w=_robjw)
+    _glass_return = None
+    if _glass_reflect is not None:
+        _glass_return = dict(
+            legacy_off=bool(_glass_reflect.get("legacy_off")),
+            layer_fired=bool(_glass_meta is not None),
+            layer_fail=(None if _glass_layer is None or "fail" not in _glass_layer
+                        else _glass_layer["fail"]),
+        )
+        if _glass_meta is not None:
+            _glass_return.update(_glass_meta)
+
+    # Sample on an independent stream so the effect can be compared at fixed
+    # geometry, and shares its position across variants of a scene.
+    glass_highlight = None
+    glass_highlight_p = options.get("glass_highlight_p", 0.0)
+    if glass_highlight_p:
+        glass_seed = options.get("glass_highlight_seed", _oseed)
+        glass_rng = random.Random(f"{glass_seed}:glass-highlight")
+        if glass_rng.random() < glass_highlight_p:
+            img, glass_highlight = add_glass_highlight(img, glass_rng, glass_quad, quad)
+
+    if scene == "lcd_photo":
+        from photo_meter_scene import add_lcd_photo_reflection, camera_grip, composite_grip
+
+        reflection = None
+        reflection_rng = random.Random(f"{_oseed}:lcd-reflection")
+        if reflection_rng.random() < options["photo_reflection_p"]:
+            img, reflection = add_lcd_photo_reflection(
+                img, glass_quad, reflection_rng, pid, surroundings=neg_frame)
+        grip_meta = None
+        grip_rng = random.Random(f"{_oseed}:meter-grip")
+        if grip_rng.random() < options["photo_grip_p"]:
+            grip = camera_grip(cover, glass_quad, grip_rng, photo_meta["light"],
+                               wrap_side=pid == "performa_silver")
+            if grip is not None:
+                img = composite_grip(img, grip)
+                if neg_frame is not None:
+                    neg_frame = composite_grip(neg_frame, grip)
+                hidden = (grip[0] > .5) & (glyph_warped != 0)
+                grip_meta = {**grip[3], "glyph_pixels_covered": int(hidden.sum())}
+                glyph_warped[hidden] = 0
+                if stroke_warped is not None:
+                    stroke_warped[grip[0] > .5] = 0
+        photo_meta.update(grip=grip_meta, lcd_reflection_layer=reflection, closeup=closeup_applied,
+                          pitch_deg=round(cam_pitch, 2) if pose_applied else 0.0)
+
     dens = _density_outside(img, quad)
     # 숫자 필드를 워프 후 이미지 좌표로 옮겨 **축정렬 상자**로 만든다.
     # 행렬(warp)을 매니페스트에 내보내지 않는 이유: 행렬 + 워프 전 좌표가
@@ -3746,6 +4286,28 @@ def _render_once(value, rng, profile, pid, inverted, scene="panel", trait=None,
                             visible_fraction=float(visible_frac(cq, W, H))))
     return dict(panel=img, quad=np.asarray(quad, np.float32), label=label,
                 digit_box=digit_box,
+                # 153차(2026-12-05) 표시 단위 메타 — 호환용 정수 label 의 기존
+                # 의미(그린 숫자 나열)는 그대로 두고, 실제 표시 문자열·단위를
+                # 명시한다. unit_text_drawn 은 세 단위 슬롯(가로 칼럼·하단행·
+                # 세로)이 실제로 그린 글자다(미그림 None).
+                display_unit=display_unit,
+                unit_text_drawn=_unit_drawn[0],
+                display_value=(f"{label[:-1]}.{label[-1]}"
+                               if (_unit_mmol and len(label) >= 2) else str(label)),
+                # 154차(2026-12-05) 소수점 메타 — display_unit 결정과 한 몸.
+                # dec_drawn  실제로 도트를 그렸는가(mmol/L 이어도 OFF·1자리면
+                #            False — 153차까지 래퍼 훅의 dec_drawn 과 같은 뜻).
+                # dec_rect   도트 상자(워프 전 패널 좌표, rects 와 같은 계) —
+                #            미그림 None. [[unnamed-coordinate-frame]]
+                # dec_mask   도트 픽셀 마스크 — **워프 후 최종 프레임 좌표**다
+                #            (반환 stroke_plane·quad·digits_box 와 같은 계라
+                #            도트·숫자 획·밴드가 하나의 원좌표 규약에 묶인다).
+                #            STROKE_IDS=False 렌더는 stroke_plane 없듯 None.
+                dec_drawn=bool(_dec_rect[0] is not None),
+                dec_rect=([int(v) for v in _dec_rect[0]]
+                          if _dec_rect[0] is not None else None),
+                **({"dec_mask": (np.asarray(stroke_warped) == ID_DEC)
+                    if stroke_warped is not None else None} if STROKE_IDS else {}),
                 # 거절 학습 변형 파생물(2026-11-15) — DISTRACT_LAYER 를 켠
                 # 장면 굽기에서만 not-null. neg_frame=기기 없는 음성 프레임,
                 # glyph_mask=워프 후 숫자 글리프 평면(꺼짐 변형의 지움 마스크),
@@ -3766,6 +4328,9 @@ def _render_once(value, rng, profile, pid, inverted, scene="panel", trait=None,
                 clip_shot=int(_clip_used),
                 glare=_glare_log, glare_cover=round(_glare_cover, 4),
                 glass_quad=np.asarray(glass_quad, np.float32),
+                **({"lcd_quad": _warp_pts(lcd_border, Mk, Mr)} if scene == "lcd_photo" else {}),
+                **({"glass_highlight": glass_highlight} if glass_highlight_p else {}),
+                **({"lcd_glass_reflect": _glass_return} if _glass_return is not None else {}),
                 # rects 는 **워프 전 패널 좌표**다(그리는 동안 기록한다).
                 # quad·glass_quad 는 워프 후다. 두 좌표계를 섞어 비교하면
                 # 기울어진 장에서 허위 위반이 난다(2026-09-15에 실제로 냈다) —
@@ -4182,6 +4747,8 @@ def _write_diagnostic(out, name, sample, seed, applied_degrade=None):
             glyph_plane_check=sample["glyph_plane_check"],
             gpc_stage="post_camera_before_lowc_grain_and_external_degrade",
             camera_requested=sample["camera_diagnostic"])
+        if "glass_highlight" in sample:
+            rec["glass_highlight"] = sample["glass_highlight"]
         if sample.get("code_context", {}).get("drawn"):
             rec["code_context"] = sample["code_context"]
         if "photo_scene" in sample:
@@ -4290,7 +4857,18 @@ def generate(count, seed0, out_dir, with_reader=False, bg="flat", scene="panel",
             else [round(float(v), 1) for v in s["digit_box"]],
             label=s["label"], scene=s["scene"],
             # 유리 쿼드 — 리더 프레이밍의 입력(실사진의 GM 쿼드에 해당).
+            # LCD 전체 박스 정답의 원료다(224차: COCO lcd_screen 카테고리로
+            # 노출 — build_synth_coco.py).
             glass_quad=np.round(s["glass_quad"], 2).tolist(),
+            # 좌표 프레임 근거([[frame-provenance-binding]]) — 한 행에 워프 후
+            # 와 워프 전 좌표가 섞여 저장되므로 필드별 좌표계를 행 자체에
+            # 명기한다. canvas_post_camera = 저장 이미지의 캔버스 픽셀이고 그
+            # 프레임 크기가 이 행의 w×h 다(전수 검증의 유일한 근거).
+            # 소비자가 좌표계를 추측하지 않게 한다([[unnamed-coordinate-frame]]).
+            frames={"box": "canvas_post_camera",
+                    "digit_box": "canvas_post_camera",
+                    "glass_quad": "canvas_post_camera",
+                    "rects": "panel_pre_camera"},
             inverted=s["inverted"], glyph_plane_check=s["glyph_plane_check"],
             text_heights=s["text_heights"],
             density=round(float(s["density"]), 5),
@@ -4382,7 +4960,8 @@ def generate_scene_groups(count, seed0, out_dir, scene="device",
                           families=DISTRACTOR_FAMILIES, plain_p=0.10,
                           degrade_spec=None, sheet_n=8, roll_max=None,
                           lowc_grain=False, wrinkle_glare_p=0.0, code_p=0.0,
-                          far_p=0.0, zoom_min=None, target_mode="legacy", device_profile=None):
+                          far_p=0.0, zoom_min=None, target_mode="legacy",
+                          device_profile=None, glass_highlight_p=0.0):
     """거절 학습용 장면 그룹 굽기(2026-11-15) — 설계 §1 표 3행.
 
     장면 그룹 하나 = 배경·방해물 배치·촬영 계획을 **한 번** 뽑아 세 변형이
@@ -4397,15 +4976,18 @@ def generate_scene_groups(count, seed0, out_dir, scene="device",
     """
     out = Path(out_dir)
     profile_ids = ()
-    if scene == "profile_device":
-        from profile_meter_scene import CASINGS, lcd_profile
+    if scene in PROFILED_SCENES:
+        profile_ids = casing_ids_for_scene(scene)
         if device_profile is not None:
-            lcd_profile(device_profile)
-        profile_ids = (device_profile,) if device_profile is not None else tuple(CASINGS)
+            if device_profile not in profile_ids:
+                raise ValueError(f"{scene} does not support casing {device_profile!r}")
+            profile_ids = (device_profile,)
     elif device_profile is not None:
-        raise ValueError("device_profile requires profile_device scenes")
+        raise ValueError("device_profile requires profile_device or lcd_photo scenes")
     if target_mode not in ("legacy", "experimental_v2"):
         raise ValueError(f"unknown target_mode: {target_mode}")
+    if not 0 <= glass_highlight_p <= 1:
+        raise ValueError("glass_highlight_p must be between 0 and 1")
     if out.exists() and any(out.iterdir()):
         raise FileExistsError(f"scene-group output is not empty; preserve it and use a new directory: {out}")
     paired_options = (dict(shared_numeric_layout=True, pose_scale=1.0,
@@ -4439,15 +5021,23 @@ def generate_scene_groups(count, seed0, out_dir, scene="device",
             PROCEDURAL_BG = True        # 음성 프레임은 배경이 곧 장면이다
             DISTRACT_LAYER = True
             DISTRACT_FAMILY = fam
+            scene_options = paired_options
+            if glass_highlight_p:
+                scene_options = {**(paired_options or {}), "glass_highlight_p": glass_highlight_p,
+                                 "glass_highlight_seed": seed_i}
             s = render_panel(sample_value(rng_i), rng_i, scene=scene, profile=scene_profile,
-                             render_options=paired_options)
+                             render_options=scene_options)
             # 꺼짐 변형 — 같은 시드로 **다시 렌더**하되 숫자 글리프만 건너뛴다
             # (리뷰 상-1: 완성본 지우기가 아니라 '그리기 전에 건너뛰기').
             # 값 추출과 렌더가 같은 스트림을 순서대로 소비한다 — 정상 변형과
             # 난수 흐름이 완전히 같아 몸체·보조 표기·반사·그림자가 동일하다.
             rng_o = random.Random(seed_i)
             s_off = render_panel(sample_value(rng_o), rng_o, scene=scene, profile=scene_profile,
-                                 skip_digits=True, render_options=paired_options)
+                                 skip_digits=True, render_options=scene_options)
+            if scene == "lcd_photo":
+                if (s["panel"].shape != s_off["panel"].shape
+                        or not np.array_equal(s["glass_quad"], s_off["glass_quad"])):
+                    raise AssertionError(f"{gid}: blank LCD changed the camera geometry")
             variants = [("pos", s["panel"]), ("off", s_off["panel"])]
             variant_samples = {"pos": s, "off": s_off}
             if code_p > 0 and grng.random() < code_p:
@@ -4464,7 +5054,7 @@ def generate_scene_groups(count, seed0, out_dir, scene="device",
                     _cr = random.Random(f"{seed_i}:code")
                     code_val = _cr.randint(601, 999) if _cr.random() < 0.7 else _cr.randint(1, 9)
                 s_code = render_panel(code_val, rng_c, scene=scene, profile=scene_profile,
-                                      screen_mode="code", render_options=paired_options)
+                                      screen_mode="code", render_options=scene_options)
                 if target_mode == "experimental_v2":
                     assert s_code["panel"].shape == s["panel"].shape
                     np.testing.assert_array_equal(s_code["glass_quad"], s["glass_quad"])
@@ -4483,7 +5073,7 @@ def generate_scene_groups(count, seed0, out_dir, scene="device",
             if far_p > 0 and grng.random() < far_p:
                 rng_f = random.Random(seed_i)
                 if target_mode == "experimental_v2":
-                    far_options = {**paired_options, "zoom_range": (0.20, 0.35),
+                    far_options = {**scene_options, "zoom_range": (0.20, 0.35),
                                    "allow_clip_shot": False, "min_band_frac": 0.0}
                     s_far = render_panel(sample_value(rng_f), rng_f, scene=scene, profile=scene_profile,
                                          render_options=far_options)
@@ -4491,7 +5081,8 @@ def generate_scene_groups(count, seed0, out_dir, scene="device",
                     _saved_zoom = CAM_ZOOM_RANGE
                     try:
                         CAM_ZOOM_RANGE = (0.20, 0.35)
-                        s_far = render_panel(sample_value(rng_f), rng_f, scene=scene, profile=scene_profile)
+                        s_far = render_panel(sample_value(rng_f), rng_f, scene=scene,
+                                             profile=scene_profile, render_options=scene_options)
                     finally:
                         CAM_ZOOM_RANGE = _saved_zoom
                 variants.append(("far", s_far["panel"]))
@@ -4538,14 +5129,25 @@ def generate_scene_groups(count, seed0, out_dir, scene="device",
                 digit_box=(None if s["digit_box"] is None
                            else [round(float(v), 1) for v in s["digit_box"]]),
                 glass_quad=np.round(s["glass_quad"], 2).tolist(),
+                # 좌표 프레임 근거([[frame-provenance-binding]]) — generate()
+                # 와 같은 규약. canvas_post_camera 의 크기는 이 행의 w×h 다.
+                frames={"box": "canvas_post_camera",
+                        "digit_box": "canvas_post_camera",
+                        "glass_quad": "canvas_post_camera"},
                 overlaps=int(viol),
                 glyph_plane_check=s["glyph_plane_check"],
                 density=s["density"], glare_cover=s.get("glare_cover", 0.0),
                 margin=s["margin"], bezel=s["bezel"],
                 dropped=s["dropped"], band_clip=s.get("band_clip", 0))
+            if glass_highlight_p:
+                rec_pos["glass_highlight"] = s["glass_highlight"]
             if "photo_scene" in s:
                 rec_pos["photo_scene"] = s["photo_scene"]
                 rec_pos["distractor_family"] = s["photo_scene"]["prop"]
+            if scene == "lcd_photo":
+                rec_pos.update(lcd_present=True, display_state="glucose")
+                rec_pos["lcd_quad"] = np.round(s["lcd_quad"], 2).tolist()
+                rec_pos["frames"]["lcd_quad"] = "canvas_post_camera"
             mf.write(json.dumps(rec_pos, ensure_ascii=False) + "\n")
             n_pos += 1
             for kind, reason in (("neg", "no_device"), ("off", "off_lcd"),
@@ -4553,13 +5155,26 @@ def generate_scene_groups(count, seed0, out_dir, scene="device",
                                  ("far", "too_far")):
                 if not (out / "images" / f"{gid}_{kind}.png").exists():
                     continue
-                mf.write(json.dumps(dict(
+                record = dict(
                     id=f"{gid}_{kind}", scene_group_id=gid, scene_kind="negative",
                     has_band=0, distractor_family=rec_pos["distractor_family"], seed=seed_i,
                     neg_reason=reason,
                     w=int(next(im for k, im in variants if k == kind).shape[1]),
                     h=int(next(im for k, im in variants if k == kind).shape[0]),
-                    label=None, box=None), ensure_ascii=False) + "\n")
+                    label=None, box=None)
+                if scene == "lcd_photo":
+                    sample = variant_samples.get(kind)
+                    record.update(lcd_present=sample is not None,
+                                  display_state={"neg": "absent", "off": "blank",
+                                                 "code": "code", "far": "glucose"}[kind])
+                    if sample is not None:
+                        record["glass_quad"] = np.round(sample["glass_quad"], 2).tolist()
+                        record["frames"] = {"glass_quad": "canvas_post_camera"}
+                        record["lcd_quad"] = np.round(sample["lcd_quad"], 2).tolist()
+                        record["frames"]["lcd_quad"] = "canvas_post_camera"
+                        record["profile"] = sample["profile"]
+                        record["photo_scene"] = sample["photo_scene"]
+                mf.write(json.dumps(record, ensure_ascii=False) + "\n")
                 if kind == "neg":
                     n_neg += 1
                 else:
@@ -4574,7 +5189,7 @@ def generate_scene_groups(count, seed0, out_dir, scene="device",
     mf.close()
     if sheet_n:
         _scene_group_sheet(out, sheet_n)
-    scene_description = (f"{scene} · 절차적 표면과 주변 물건" if scene in ("photo_device", "profile_device")
+    scene_description = (f"{scene} · 절차적 표면과 주변 물건" if scene in ("photo_device", *PROFILED_SCENES)
                          else f"계열 {families} · 단색대조 {plain_p:.0%}")
     print(f"[scene-groups] {count}그룹 -> 양성 {n_pos} · 기기없음 {n_neg} · "
           f"꺼짐 {n_off} · 겹침 {viol_total} · {scene_description}")
