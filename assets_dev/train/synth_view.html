@@ -113,6 +113,31 @@ function drawQuad(ctx, q, color, w) {
   ctx.closePath(); ctx.stroke();
 }
 
+// 유리 네 점이 캔버스 밖으로 나가면 **보이는 부분**만 그린다(2026-12-25 사람 지시).
+// 학습이 쓰는 LCD 정답도 이 네 점을 캔버스로 잘라(Sutherland–Hodgman) 낸 외접 상자다
+// (build_synth_coco.quad_to_lcd_bbox). 밖으로 나간 점까지 그리면 화면에 없는 부분이
+// 학습 데이터인 것처럼 보인다 — 사람 질문 "주황색이 거짓말인거네?".
+function clipToCanvas(q, w, h) {
+  let poly = q;
+  const edges = [
+    [p => p[0], (a, b) => [0, a[1] + (b[1] - a[1]) * (0 - a[0]) / (b[0] - a[0])]],           // x >= 0
+    [p => w - p[0], (a, b) => [w, a[1] + (b[1] - a[1]) * (w - a[0]) / (b[0] - a[0])]],       // x <= w
+    [p => p[1], (a, b) => [a[0] + (b[0] - a[0]) * (0 - a[1]) / (b[1] - a[1]), 0]],           // y >= 0
+    [p => h - p[1], (a, b) => [a[0] + (b[0] - a[0]) * (h - a[1]) / (b[1] - a[1]), h]],       // y <= h
+  ];
+  for (const [f, cut] of edges) {
+    const out = [];
+    for (let i = 0; i < poly.length; i++) {
+      const a = poly[i], b = poly[(i + 1) % poly.length], fa = f(a), fb = f(b);
+      if (fa >= 0) out.push(a);
+      if ((fa >= 0) !== (fb >= 0)) out.push(cut(a, b));
+    }
+    poly = out;
+    if (poly.length < 3) return [];
+  }
+  return poly;
+}
+
 function paint(cv, it, img, scale) {
   // manifest 좌표는 생성 당시 화소 기준이다. 캔버스를 그 크기로 두고 CSS 로만
   // 줄인다 — 좌표를 스케일하면 어긋날 자리가 생긴다(좌표계 혼동 방지).
@@ -124,7 +149,26 @@ function paint(cv, it, img, scale) {
     ctx.strokeStyle = "#5ac8fa"; ctx.lineWidth = Math.max(1, lw - 1);
     for (const r of it.rects) ctx.strokeRect(r[0], r[1], r[2] - r[0], r[3] - r[1]);
   }
-  if ($("showGlass").checked) drawQuad(ctx, it.glass_quad, "#ff9f0a", lw);
+  if ($("showGlass").checked && it.glass_quad) {
+    const outside = it.glass_quad.some(p => p[0] < 0 || p[1] < 0 || p[0] > it.w || p[1] > it.h);
+    if (outside) {
+      // 원래 네 점은 흐리게 점선으로 남긴다. 주황 실선은 다각형이 아니라 **그 다각형을
+      // 감싸는 축 정렬 사각형** — 이것이 모델이 배우는 LCD 정답이다(quad_to_lcd_bbox 와 같은 규칙).
+      // 잘린 다각형(꼭짓점 5~8개)을 그리면 모델 입력과 다른 것이 보인다(2026-12-25 사람 지적).
+      ctx.save();
+      ctx.setLineDash([lw * 2, lw * 2]); ctx.globalAlpha = 0.35;
+      drawQuad(ctx, it.glass_quad, "#ff9f0a", lw);
+      ctx.restore();
+      const vis = clipToCanvas(it.glass_quad, it.w, it.h);
+      if (vis.length >= 3) {
+        const xs = vis.map(p => p[0]), ys = vis.map(p => p[1]);
+        const b = [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)];
+        drawQuad(ctx, [[b[0],b[1]],[b[2],b[1]],[b[2],b[3]],[b[0],b[3]]], "#ff9f0a", lw);
+      }
+    } else {
+      drawQuad(ctx, it.glass_quad, "#ff9f0a", lw);
+    }
+  }
   // 정답은 축정렬 사각형이다(2026-09-17). 옛 코퍼스는 quad 4점을 담고 있으므로
   // 둘 다 받는다 — box 가 있으면 box 를 그린다.
   if (it.box) {
